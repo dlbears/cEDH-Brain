@@ -1,11 +1,8 @@
 """Tests for the mutation-run progress wrapper. Never runs the real mutator."""
 
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-
-import mutate_progress as mp  # noqa: E402
+from scripts import mutate_progress as mp
 
 
 def test_bar_at_zero_mid_and_full():

@@ -1,13 +1,10 @@
 """The quality-tool installer: pinned commits and packages, the commands it runs, and what it reports. Runs nothing real."""
 import re
-import sys
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-
-import setup_tools as st  # noqa: E402
+from scripts import setup_tools as st
 
 ROOT = Path(__file__).resolve().parents[1]
 SETUP_NOTE = ROOT / "docs" / "recon" / "2026-12-11-mutator-tool-setup.md"

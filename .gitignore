@@ -8,3 +8,4 @@ data/
 .DS_Store
 docs/recon/reference/
 *.egg-info/
+target/
