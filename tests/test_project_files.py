@@ -37,6 +37,14 @@ def test_the_readme_names_the_key_the_data_folder_and_the_sample_as_the_code_doe
     assert "topdeck/snapshot.jsonl.gz" in README and "rules/comprehensive-rules.txt" in README
 
 
+def test_the_missing_snapshot_message_points_at_readme_sections_that_exist():
+    sections = re.findall(r'README\.md, "([^"]+)"', config.NO_SNAPSHOT)
+    assert sections == ["Trying the tool without a key"]
+    usage = (ROOT / "docs" / "usage.md").read_text(encoding="utf-8")
+    for section in sections + re.findall(r'`README\.md`, "([^"]+)"', usage):
+        assert f"### {section}\n" in README or f"## {section}\n" in README, section
+
+
 def test_the_readme_states_the_discretion_policy():
     section = README.split("## Discretion policy")[1].split("\n## ")[0]
     assert "Never call cedh.io" in section

@@ -19,7 +19,7 @@ NO_SNAPSHOT = (
     f"  How to get it: save a TopDeck.gg API key (free, from {TOPDECK_KEY_SOURCE}) as {TOPDECK_KEY}=<key> in\n"
     f"  {SECRETS_FILE} or in the {TOPDECK_KEY} environment variable, then run\n"
     "  `uv run scripts/topdeck_fetch.py` (about 40 minutes for one year of tournaments).\n"
-    f"  Without a key: README.md, \"Tournament data\", shows how to try the tool on the sample snapshot\n"
+    f"  Without a key: README.md, \"Trying the tool without a key\", shows how to use the sample snapshot\n"
     f"  ({SAMPLE_SNAPSHOT}, one commander only)."
 )
 
