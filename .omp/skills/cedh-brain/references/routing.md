@@ -1,6 +1,7 @@
 # Routing: question to script
 
-Run from `/Users/xem/Coding/REA-Project/cEDH` with `.venv/bin/python scripts/<name>.py`. Every script has `--help`.
+Run from the project folder (the checkout root; `git rev-parse --show-toplevel` prints it) with
+`.venv/bin/python scripts/<name>.py`. Every script has `--help`.
 A deck argument is a deck link (Moxfield, Archidekt, EDHTop16), a path to a text file, or `-` for text on standard
 input. Window flags: `--since-days N` (default 180, counted back from the newest saved tournament) or `--all-time`
 (every saved tournament), and `--min-players N` to keep only tournaments of at least N players.
