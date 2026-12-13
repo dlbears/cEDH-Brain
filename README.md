@@ -186,4 +186,6 @@ as an argument; it does not open connections itself.
 | `.omp/` | the chat skill and the judge and builder agents |
 
 The plans and notes under `docs/superpowers/plans/` and `docs/recon/` are a record of how the project was built in
-December 2026. They are kept as written, each with a note at the top saying what has changed since.
+December 2026 and are kept as written. The ones that describe the repository as it was then (its earlier branch
+name, a local-only repository, paths on the first author's computer, a script that was later replaced) open with a
+note saying what has changed since.
