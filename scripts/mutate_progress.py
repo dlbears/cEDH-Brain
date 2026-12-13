@@ -371,13 +371,15 @@ def main(
     probe: Callable[[str], bool] | None = None,
     spawn: Callable | None = None,
     out: Callable[[str], None] | None = None,
+    start: Path | None = None,
 ) -> int:
+    """Run the files through the mutator; ``start`` is where the search for the tool begins (default: this checkout)."""
     if argv and ("-h" in argv or "--help" in argv):
         print(HELP, end="")
         return 0
     mutator, files, passthrough = split_argv(list(argv or ()), default=None)
     if mutator is None:
-        mutator = default_mutator(Path(__file__).resolve().parents[1], probe=probe)
+        mutator = default_mutator(start or Path(__file__).resolve().parents[1], probe=probe)
         if mutator is None:
             printer = out or print
             printer(

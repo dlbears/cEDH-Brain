@@ -322,27 +322,72 @@ def test_default_mutator_returns_none_when_no_tool_probes_ok(tmp_path):
     assert mp.default_mutator(tmp_path, probe=lambda path: False) is None
 
 
-def test_main_exits_two_with_a_message_when_no_tool_probes_ok():
+def _checkout_with_a_tool(root):
+    """A checkout (its `.git` is a directory) that holds a runnable `.tools/mutator/mutator`; returns the tool."""
+    (root / ".git").mkdir(parents=True)
+    tool = root / ".tools" / "mutator" / "mutator"
+    tool.parent.mkdir(parents=True)
+    tool.write_text("#!/bin/sh\n")
+    tool.chmod(0o755)
+    return tool
+
+
+def test_main_exits_two_with_a_message_when_no_tool_probes_ok(tmp_path):
+    _checkout_with_a_tool(tmp_path)
     out: list[str] = []
-    code = mp.main(["src/a.py"], probe=lambda path: False, out=out.append)
+    spawned: list[list[str]] = []
+    code = mp.main(
+        ["src/a.py"],
+        probe=lambda path: False,
+        spawn=lambda cmd, on_stdout, on_stderr: spawned.append(cmd) or 0,
+        out=out.append,
+        start=tmp_path,
+    )
     assert code == 2
+    assert spawned == []
     assert any("docs/recon/2026-12-11-mutator-tool-setup.md" in line for line in out)
 
 
-def test_main_runs_after_a_probe_passes():
+def test_main_exits_two_with_a_message_in_a_checkout_without_the_tool(tmp_path):
+    (tmp_path / ".git").mkdir()
     probes: list[str] = []
+    out: list[str] = []
+    code = mp.main(["src/a.py"], probe=lambda path: probes.append(path) or True, out=out.append, start=tmp_path)
+    assert code == 2
+    assert probes == []
+    assert any("docs/recon/2026-12-11-mutator-tool-setup.md" in line for line in out)
+
+
+def test_main_runs_after_a_probe_passes(tmp_path):
+    tool = _checkout_with_a_tool(tmp_path)
+    probes: list[str] = []
+    spawned: list[list[str]] = []
 
     def probe(path):
         probes.append(path)
         return True
 
-    code = mp.main(
-        ["src/a.py"],
-        probe=probe,
-        spawn=lambda cmd, on_stdout, on_stderr: 0,
-        out=lambda line: None,
-    )
-    assert code == 0 and len(probes) == 1
+    def spawn(cmd, on_stdout, on_stderr):
+        spawned.append(cmd)
+        return 0
+
+    code = mp.main(["src/a.py"], probe=probe, spawn=spawn, out=lambda line: None, start=tmp_path)
+    assert code == 0
+    assert probes == [str(tool)]
+    assert spawned and all(cmd[0] == str(tool) for cmd in spawned)
+    assert any("src/a.py" in cmd for cmd in spawned)
+
+
+def test_main_searches_this_checkout_when_no_start_is_given(monkeypatch):
+    starts: list[Path] = []
+
+    def default_mutator(start, probe=None):
+        starts.append(start)
+        return None
+
+    monkeypatch.setattr(mp, "default_mutator", default_mutator)
+    assert mp.main(["src/a.py"], out=lambda line: None) == 2
+    assert starts == [Path(mp.__file__).resolve().parents[1]]
 
 
 def test_default_mutator_reaches_the_main_root_through_a_worktree(tmp_path):
