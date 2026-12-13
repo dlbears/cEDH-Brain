@@ -82,7 +82,7 @@ Locations:
 
 - Project folder: wherever the repository is checked out (`git rev-parse --show-toplevel`). The repository is hosted on GitHub; its main branch is `main`. (Updated 2026-12-13: the design first named one folder on the first author's machine and a local repository with no remote.)
 - Runtime data (caches, snapshots, saved decks, suggestions): `data/` in the project folder, not committed.
-- Secrets: `~/.config/cedh-brain/secrets.env`, outside the project, holding `TOPDECK_API_KEY`.
+- Secrets: `~/.config/cedh-brain/secrets.env`, outside the project, holding `TOPDECK_API_KEY`. (Added 2026-12-13: an environment variable of the same name is read first, for machines where a secrets file is not practical.)
 
 ## 5. Deck model
 

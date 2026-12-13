@@ -51,7 +51,8 @@ players or none>; card data <retrieved date>; deck <fingerprint or saved version
 
 `scripts/topdeck_fetch.py --days N [--window-days N] [--out PATH]` downloads TopDeck.gg records into the snapshot.
 
-- The TopDeck key is in `~/.config/cedh-brain/secrets.env` as `TOPDECK_API_KEY`. Read it only inside the script. Never
+- The TopDeck key is `TOPDECK_API_KEY`: the environment variable if it is set, otherwise a line in
+  `~/.config/cedh-brain/secrets.env`. Read it only inside the script. Never
   print, log or quote it.
 - The API is rate-limited and sparse by design. `--window-days` is the days per request: the default is 14, the value
   the full-year download used; a 45-day window is the proven ceiling (60 returns HTTP 500).
