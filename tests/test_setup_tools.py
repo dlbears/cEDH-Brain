@@ -151,5 +151,29 @@ def test_check_installs_nothing_and_says_which_tools_are_missing(tmp_path):
 
 
 def test_the_default_tools_folder_is_in_this_checkout():
-    assert st.parse_args([]).tools == ROOT / ".tools"
+    assert st.parse_args([]).tools == Path(st.__file__).resolve().parents[1] / ".tools"
     assert not st.parse_args([]).check
+
+
+def test_a_command_shows_its_output_unless_asked_to_be_quiet(capfd):
+    assert st.run_command(["sh", "-c", "echo shown; exit 3"]) == 3
+    assert capfd.readouterr().out == "shown\n"
+    assert st.run_command(["sh", "-c", "echo hidden; echo problem >&2"], quiet=True) == 0
+    shown = capfd.readouterr()
+    assert shown.out == "" and shown.err == "problem\n"
+
+
+def test_a_command_runs_in_the_checkout_root(capfd):
+    assert st.run_command(["pwd"]) == 0
+    assert Path(capfd.readouterr().out.strip()) == Path(st.__file__).resolve().parents[1]
+
+
+def test_uv_is_looked_up_on_the_path_when_none_is_given(tmp_path, monkeypatch):
+    monkeypatch.setattr(st.shutil, "which", lambda name: f"/found/{name}")
+    run = Recorder()
+    st.main(["--tools", str(tmp_path)], run=run, out=lambda line: None)
+    assert ["/found/uv", "venv"] in [command[:2] for command in run.commands]
+    given = Recorder()
+    st.main(["--tools", str(tmp_path / "other")], run=given, uv="/given/uv", out=lambda line: None)
+    assert ["/given/uv", "venv"] in [command[:2] for command in given.commands]
+    assert all(command[0] != "/found/uv" for command in given.commands)
