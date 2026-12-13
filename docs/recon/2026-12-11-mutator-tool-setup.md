@@ -90,3 +90,45 @@ running anything. `--mutator PATH` skips the search and uses the given path as i
 ```bash
 python scripts/mutate_progress.py --mutator /path/to/main/.tools/mutator/mutator src/cedh_brain/cli.py
 ```
+
+## Gate results on 2026-12-13
+
+Run on the whole of `src/cedh_brain` and `scripts` with the pinned tools, as a record of where the code stands.
+Nothing was changed to pass a gate.
+
+**crapper** (`--no-coverage --threshold 10`): exit 0; 1,021 functions. Four are at complexity 10 or above, against the
+project's rule of worst below 10: `run_files` in `scripts/mutate_progress.py` (28), `main` in
+`scripts/package_analysis.py` (11), `ratings_payload` in `src/cedh_brain/workspace/analyses.py` (10) and `main` in
+`scripts/mutate_progress.py` (10).
+
+**dryer** (`--threshold 0.8`): four duplicate pairs, all between the argument parsers of scripts:
+`deck_compare.py` and `primer.py` (0.87), `primer.py` and `threat_analysis.py` (0.87), `deck_compare.py` and
+`threat_analysis.py` (0.84), `chart.py` and `deck_compare.py` (0.83).
+
+**mutator** (`--no-coverage`, every site): 2,061 sites in 82 files; 1,967 killed, 94 survived.
+
+| Part | Sites | Killed | Survived | Files with every mutant killed |
+|---|---|---|---|---|
+| `src/cedh_brain` | 1,779 | 1,777 | 2 | 64 of 66 |
+| `scripts` | 282 | 190 | 92 | 3 of 16 |
+
+- The two library survivors are the same mutation, `or -> and` on line 36 of `importers/text.py` and of
+  `importers/spellbook.py`.
+- The script survivors: `mutate_progress.py` 38 of 100, `topdeck_compare.py` 12 of 19, `chart_demo.py` 11 of 15,
+  `topdeck_fetch.py` 7 of 17, `chart.py` 6 of 16, `deck_ratings.py` 4 of 9, `primer.py` 3 of 13, `serve.py` 3 of 5,
+  `deck_compare.py` 2 of 8, `lab_calibrate.py` 2 of 3, `package_analysis.py` 2 of 17, `card_rules.py` 1 of 8,
+  `deck_report.py` 1 of 7. `setup_tools.py`, `suggest.py` and `threat_analysis.py` have none.
+
+How the mutation run was done, because one mutant against the whole suite takes about three minutes:
+
+1. Every file was run with `--mutate-all` against the test files that name its module
+   (`--test-command "<python> -m pytest -x -q <those files>"`). A mutant killed by some tests is killed by all of them,
+   so every kill is final.
+2. Each library file that still had survivors was run again without `--mutate-all` against the whole suite except the
+   three browser files. The mutator then re-runs only the survivors. This killed 39 of the 41 library survivors.
+3. Script survivors were not run again. No script imports another, and a test that reaches a script by its path in
+   the checkout runs the unmutated file, not the copy in the mutator's worker folder; so the tests that import a
+   script are the only ones that can kill its mutants.
+
+For the same reason a script's test must import it with `from scripts import <name>`. A test that puts the real
+`scripts/` folder on `sys.path` loads the unmutated file, and every mutant survives.
