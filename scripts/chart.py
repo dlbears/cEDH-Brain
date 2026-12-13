@@ -9,14 +9,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 
 from cedh_brain.cards.store import CardDataError, CardStore
 from cedh_brain.charts.data import composition_curve, composition_type_bars, ratings_forest
 from cedh_brain.charts.svg import to_svg
 from cedh_brain.cli import SourceError, read_source
-from cedh_brain.config import data_dir, snapshot_path
-from cedh_brain.deckstats.report import deck_report_of
+from cedh_brain.config import NO_SNAPSHOT, data_dir, snapshot_path
 from cedh_brain.field.rating_report import rating_report_of
 from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.importers.load import load_deck
@@ -25,7 +23,6 @@ from cedh_brain.snapshot import Snapshot
 from cedh_brain.windows import positive_int
 
 FETCH = default_fetch
-NO_SNAPSHOT = "no snapshot at {path}; run scripts/topdeck_fetch.py first"
 
 
 def make_store() -> CardStore:

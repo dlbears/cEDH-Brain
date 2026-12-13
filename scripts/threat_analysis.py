@@ -11,14 +11,13 @@ import sys
 from pathlib import Path
 
 from cedh_brain.cli import print_report
-from cedh_brain.config import data_dir, snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, data_dir, snapshot_path
 from cedh_brain.field.threat import pod_sets, threat_analysis
 from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.snapshot import Snapshot
 from cedh_brain.windows import positive_int
 
 FETCH = default_fetch
-NO_SNAPSHOT = "no snapshot at {path}; run scripts/topdeck_fetch.py first"
 
 
 def _parser() -> argparse.ArgumentParser:

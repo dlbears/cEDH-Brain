@@ -173,3 +173,19 @@ def test_the_command_line_refuses_a_minimum_size_below_one(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         topdeck_compare.main()
     assert "--min-players" in capsys.readouterr().err
+
+
+def test_a_missing_snapshot_exits_one_with_what_is_missing_and_how_to_get_it(tmp_path, capsys):
+    path = tmp_path / "topdeck" / "snapshot.jsonl.gz"
+    assert topdeck_compare.main(["--commander", KINNAN, "--snapshot", str(path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert f"no snapshot at {path}; run scripts/topdeck_fetch.py first" in captured.err
+    assert "TOPDECK_API_KEY" in captured.err and "README.md" in captured.err
+
+
+def test_a_saved_snapshot_is_reported_and_exits_zero(tmp_path, capsys):
+    standings = tuple(Standing(f"p{i}", f"p{i}", 2, 1, 1, (KINNAN,), (("Forest", "0c", 99),)) for i in range(3))
+    path = saved(tmp_path, [Tournament("t1", "T1", 1_700_000_000, 0, standings, frozenset())])
+    assert topdeck_compare.main(["--commander", KINNAN, "--snapshot", str(path)]) == 0
+    assert "entries: 3 (3 entries, exact)" in capsys.readouterr().out

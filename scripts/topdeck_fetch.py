@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 from pathlib import Path
 
-from cedh_brain.config import load_secret, snapshot_path
+from cedh_brain.config import TOPDECK_KEY, MissingSecret, load_secret, snapshot_path
 from cedh_brain.fieldstats import coverage
 from cedh_brain.snapshot import Skipped, Snapshot, is_complete, normalise
 from cedh_brain.sources.topdeck import SECONDS_BETWEEN_REQUESTS, TopDeckClient
@@ -91,13 +92,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main() -> None:
-    args = parse_args()
+def main(argv: list[str] | None = None, secret=load_secret, client_for=TopDeckClient) -> int:
+    args = parse_args(argv)
     path = Path(args.out) if args.out else snapshot_path()
-    client = TopDeckClient(load_secret("TOPDECK_API_KEY"))
-    summary = fetch_snapshot(client, path, days=args.days, window_days=args.window_days)
+    try:
+        key = secret(TOPDECK_KEY)
+    except MissingSecret as error:
+        print(f"cannot download tournament data: {error}", file=sys.stderr)
+        return 1
+    summary = fetch_snapshot(client_for(key), path, days=args.days, window_days=args.window_days)
     print_summary(summary)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

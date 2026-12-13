@@ -9,6 +9,7 @@ EFFECTIVE = re.compile(r"^These rules are effective as of (.+?)\.\s*$", re.MULTI
 RULE_LINE = re.compile(r"^(\d{3}\.\d+[a-z]*)\.?\s+(\S.*)$")
 RULE_NUMBER = re.compile(r"^\d{3}\.\d+[a-z]*$")
 NUMBER_SHAPE = "a rule number such as 704.5k or 704.5"
+HOW_TO_SAVE = "download the TXT version from magic.wizards.com/en/rules and save it there (the tool never fetches it)"
 
 
 class RulesCopyMissing(Exception):
@@ -61,5 +62,5 @@ def load_rules(path: Path) -> RulesCopy:
     try:
         text = Path(path).read_text(encoding="utf-8")
     except FileNotFoundError as error:
-        raise RulesCopyMissing(f"no saved copy of the Comprehensive Rules at {path}") from error
+        raise RulesCopyMissing(f"no saved copy of the Comprehensive Rules at {path}; {HOW_TO_SAVE}") from error
     return RulesCopy(effective=_effective(text), rules=_rules(text))

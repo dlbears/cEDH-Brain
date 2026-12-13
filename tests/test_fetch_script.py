@@ -4,6 +4,8 @@ from contextlib import redirect_stdout
 import pytest
 
 from cedh_brain.sources.topdeck import SECONDS_BETWEEN_REQUESTS, TopDeckClient
+from cedh_brain.config import MissingSecret
+from scripts import topdeck_fetch
 from scripts.topdeck_fetch import fetch_snapshot, parse_args, print_summary
 
 
@@ -89,3 +91,34 @@ def test_fetch_counts_malformed_records_it_skips(tmp_path):
 
 def test_the_default_window_is_fourteen_days():
     assert parse_args([]).window_days == 14
+
+
+def test_a_missing_key_exits_one_with_the_reason_and_asks_nothing(tmp_path, capsys):
+    built = []
+
+    def no_secret(name):
+        raise MissingSecret(f"{name} is not set: how to set it")
+
+    code = topdeck_fetch.main(["--days", "1", "--out", str(tmp_path / "snap.jsonl.gz")], secret=no_secret, client_for=built.append)
+    assert code == 1
+    assert built == []
+    assert not (tmp_path / "snap.jsonl.gz").exists()
+    captured = capsys.readouterr()
+    assert captured.err == "cannot download tournament data: TOPDECK_API_KEY is not set: how to set it\n"
+    assert captured.out == ""
+
+
+def test_the_key_goes_to_the_client_and_is_never_printed(tmp_path, capsys):
+    clients = []
+
+    def client_for(key):
+        clients.append(key)
+        return RecordingClient()
+
+    out = tmp_path / "snap.jsonl.gz"
+    code = topdeck_fetch.main(["--days", "1", "--window-days", "1", "--out", str(out)], secret=lambda name: f"key-for-{name}", client_for=client_for)
+    assert code == 0
+    assert clients == ["key-for-TOPDECK_API_KEY"]
+    captured = capsys.readouterr()
+    assert "Data provided by TopDeck.gg" in captured.out
+    assert "key-for" not in captured.out + captured.err

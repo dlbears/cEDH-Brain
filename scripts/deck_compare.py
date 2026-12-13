@@ -11,7 +11,7 @@ import sys
 
 from cedh_brain.cards.store import CardDataError, CardStore
 from cedh_brain.cli import SourceError, read_source
-from cedh_brain.config import data_dir, snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, data_dir, snapshot_path
 from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.field.deck_compare import deck_comparison
 from cedh_brain.importers.spellbook import ImportFailed
@@ -19,7 +19,6 @@ from cedh_brain.snapshot import Snapshot
 from cedh_brain.windows import positive_int
 
 FETCH = default_fetch
-NO_SNAPSHOT = "no snapshot at {path}; run scripts/topdeck_fetch.py first"
 
 
 def make_store() -> CardStore:

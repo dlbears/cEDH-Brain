@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import Iterable
 
 from cedh_brain.commanders import commander_identity, commander_label
-from cedh_brain.config import snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, snapshot_path
 from cedh_brain.field.presentation import day_text
 from cedh_brain.fieldstats import (
     commander_entries,
@@ -136,7 +137,7 @@ def report(
     print(ATTRIBUTION)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--commander", required=True, help='a commander, or a partner pair as "Thrasios, Triton Hero / Tymna the Weaver"'
@@ -146,8 +147,11 @@ def main() -> None:
     parser.add_argument("--reference-days", type=int)
     parser.add_argument("--since-days", type=positive_int, help="only count tournaments from the last N days")
     parser.add_argument("--min-players", type=positive_int, help="only count tournaments of at least N players")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     path = Path(args.snapshot) if args.snapshot else snapshot_path()
+    if not path.exists():
+        print(NO_SNAPSHOT.format(path=path), file=sys.stderr)
+        return 1
     report(
         path,
         args.commander,
@@ -156,7 +160,8 @@ def main() -> None:
         since_days=args.since_days,
         min_players=args.min_players,
     )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

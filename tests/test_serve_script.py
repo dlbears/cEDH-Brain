@@ -77,3 +77,4 @@ def test_a_missing_snapshot_is_refused_with_the_fetch_hint(tmp_path, capsys):
     assert serve.main(["--data", str(tmp_path), "--port", "0"]) == 1
     err = capsys.readouterr().err
     assert f"no snapshot at {tmp_path / 'topdeck' / 'snapshot.jsonl.gz'}" in err and "topdeck_fetch.py" in err
+    assert "What is missing" in err and "TOPDECK_API_KEY" in err and "README.md" in err
