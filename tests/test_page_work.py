@@ -2,8 +2,6 @@
 import json
 import re
 
-from cedh_brain.field.package_report import package_report
-from cedh_brain.snapshot import Snapshot
 from tests.workspace_support import KINNAN, KINNAN_TEXT, KINNAN_TEXT_2, PAIR_LABEL
 
 
@@ -231,7 +229,7 @@ def test_the_package_screen_matches_the_report_script_for_the_same_filter(page, 
     win = report["matching_versus_rest"]["win_rate"]
     assert f"{win['matching']['value'] * 100:.1f}%" in text
     assert f"{win['field_average']['value'] * 100:.1f}%" in text
-    assert f"Includes: Sol Ring" in page.inner_text("#package-filter")
+    assert "Includes: Sol Ring" in page.inner_text("#package-filter")
     assert page.locator("#package-result svg").count() == 1, "the trend chart"
     assert "The same numbers as a table" in text
 

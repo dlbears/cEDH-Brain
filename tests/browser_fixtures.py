@@ -9,8 +9,9 @@ import pytest
 
 INSTALL_HINT = (
     "Install the browser tests' dependencies, then run them again:\n"
-    "    uv run --with playwright python -m playwright install chromium     (or: pip install playwright && "
-    "python -m playwright install chromium)"
+    "    uv sync --extra dev                                  (Playwright is a dev dependency)\n"
+    "    uv run python -m playwright install chromium         (downloads Chromium, about 130 MB, once)\n"
+    "On Linux without Chromium's system libraries, use: uv run python -m playwright install --with-deps chromium"
 )
 
 

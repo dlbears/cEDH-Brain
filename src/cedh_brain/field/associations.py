@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from typing import Callable, Iterable, Sequence
+from typing import Iterable, Sequence
 
 from cedh_brain.combos import ComboReport
 from cedh_brain.field.estimates import Ratio, difference, normal_interval, ratio_estimate

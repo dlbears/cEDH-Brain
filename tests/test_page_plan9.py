@@ -1,9 +1,8 @@
 """Plan 9's own page tests: themes, responsive layouts, the dashboard, compare with an unsaved deck, images, keyboard."""
-import re
 
 import pytest
 
-from tests.workspace_support import KINNAN_TEXT, PAIR_TEXT, start
+from tests.workspace_support import KINNAN_TEXT, PAIR_TEXT
 
 
 def preview(page, text):

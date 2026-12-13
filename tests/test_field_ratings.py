@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from cedh_brain.field.estimates import difference
-from cedh_brain.field.field import BASIC_LANDS, CommanderField, FieldEntry, build_field, cluster_key
+from cedh_brain.field.field import BASIC_LANDS, FieldEntry, build_field, cluster_key
 from cedh_brain.field.ratings import CardStat, RatingRules, card_stats, classify, rate_deck, rules_text
 from cedh_brain.field.shrinkage import Shrunk
 from cedh_brain.snapshot import Snapshot

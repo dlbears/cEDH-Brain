@@ -4,7 +4,6 @@ __pycache__/
 .venv/
 .tools/
 .metrics/
-uv.lock
 data/
 .DS_Store
 docs/recon/reference/

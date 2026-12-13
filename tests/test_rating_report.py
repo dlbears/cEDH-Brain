@@ -1,7 +1,5 @@
 import dataclasses
 import json
-import re
-import shutil
 import urllib.error
 from pathlib import Path
 
@@ -18,7 +16,7 @@ from cedh_brain.field.rating_report import (
 )
 from cedh_brain.snapshot import Snapshot, Standing, Tournament
 from tests.helpers_field import KINNAN, entry, field_of
-from tests.test_deck_report import TEXT, small_store
+from tests.test_deck_report import small_store
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SAMPLE = FIXTURES / "field" / "kinnan-sample.jsonl.gz"

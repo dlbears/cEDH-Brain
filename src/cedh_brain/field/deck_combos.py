@@ -15,7 +15,6 @@ from pathlib import Path
 from cedh_brain.cards.store import Fetcher
 from cedh_brain.combos import Combo, ComboReport, UnexpectedComboResponse, find_combos
 from cedh_brain.deck import Deck
-from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.field.combo_stats import ComboRow, FieldComboStats, combo_row_line, field_combo_stats
 from cedh_brain.field.field import BASIC_LANDS, CommanderField
 from cedh_brain.field.insights import percent

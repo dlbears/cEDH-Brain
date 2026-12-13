@@ -17,6 +17,7 @@ from cedh_brain.cards.resolve import resolve_deck
 from cedh_brain.cards.store import CardStore
 from cedh_brain.combos import ComboReport, UnexpectedComboResponse
 from cedh_brain.commanders import commander_label, commander_names
+from cedh_brain.deck import Deck
 from cedh_brain.deckstats.composition import composition
 from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.field.associations import Build, builds, card_pairs, combo_associations, staple_cards

@@ -50,7 +50,6 @@ def test_ratings_json_carries_the_report_numbers(deck, capsys):
     from pathlib import Path
 
     from cedh_brain.config import data_dir, snapshot_path
-    from cedh_brain.deckstats.report import deck_report_of
     from cedh_brain.field.rating_report import rating_report_of
     from cedh_brain.snapshot import Snapshot
 

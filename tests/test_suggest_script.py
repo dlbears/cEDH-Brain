@@ -4,8 +4,7 @@ from __future__ import annotations
 import pytest
 
 from scripts import suggest as script
-from tests.test_edit import make
-from tests.test_suggestions import Clock, hundred_cards
+from tests.test_suggestions import hundred_cards
 
 
 @pytest.fixture

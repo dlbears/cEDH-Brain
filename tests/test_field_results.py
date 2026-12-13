@@ -73,7 +73,6 @@ def _deck(commanders, player, tid, wins, size, cards=(("Sol Ring", None, 1), ("M
 
 
 def test_best_lists_order_by_tournament_size_then_wins():
-    from pathlib import Path as _P
     from cedh_brain.snapshot import Snapshot
     from pathlib import Path
     snapshot = Snapshot(Path("unused"), [
