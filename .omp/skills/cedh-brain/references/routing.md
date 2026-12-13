@@ -67,6 +67,7 @@ Notes:
 
 | Question | Command | Notes |
 |---|---|---|
+| Install the quality-gate tools | `scripts/setup_tools.py [--check] [--tools DIR]` | A developer tool: clones crapper, dryer and mutator into `.tools/` at pinned commits (needs github.com and pypi.org). `--check` only says whether each tool runs. |
 | Watch a mutation gate run | `scripts/mutate_progress.py --mutator <mutator> [mutator flags] <file>...` | A developer tool for the quality gates; nothing a deck answer uses. Exits 0 when every mutant is killed. |
 | Check the statistics by simulation | `scripts/lab_calibrate.py [--quick] [--json] [--profile]` | The calibration lab (plan 6b): a developer tool for checking our own statistics; nothing a deck answer quotes. |
 | Preview the chart drawings in a browser | `scripts/chart_demo.py DECK [--out PATH]` | Writes an HTML file with the chart SVGs; a developer tool, not a chat answer. |

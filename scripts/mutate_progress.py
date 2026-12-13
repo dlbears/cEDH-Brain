@@ -379,12 +379,12 @@ def main(
         return 0
     mutator, files, passthrough = split_argv(list(argv or ()), default=None)
     if mutator is None:
-        mutator = default_mutator(start or Path(__file__).resolve().parents[1], probe=probe)
+        mutator = default_mutator(start, probe=probe)
         if mutator is None:
             printer = out or print
             printer(
                 "No working mutator found in this tree or the main repository; "
-                f"see {NO_TOOL_NOTE} for how to set it up.\n"
+                f"run `python scripts/setup_tools.py` to install it, or see {NO_TOOL_NOTE}.\n"
             )
             return 2
     if not files:

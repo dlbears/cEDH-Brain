@@ -378,16 +378,15 @@ def test_main_runs_after_a_probe_passes(tmp_path):
     assert any("src/a.py" in cmd for cmd in spawned)
 
 
-def test_main_searches_this_checkout_when_no_start_is_given(monkeypatch):
-    starts: list[Path] = []
+def test_the_search_starts_in_this_checkout_when_no_start_is_given():
+    asked: list[Path] = []
 
-    def default_mutator(start, probe=None):
-        starts.append(start)
-        return None
+    def resolver(start):
+        asked.append(start)
+        return start
 
-    monkeypatch.setattr(mp, "default_mutator", default_mutator)
-    assert mp.main(["src/a.py"], out=lambda line: None) == 2
-    assert starts == [Path(mp.__file__).resolve().parents[1]]
+    mp.default_mutator(None, probe=lambda path: False, root_resolver=resolver)
+    assert asked == [Path(mp.__file__).resolve().parents[1]]
 
 
 def test_default_mutator_reaches_the_main_root_through_a_worktree(tmp_path):
