@@ -1,5 +1,12 @@
 # Source recon (2026-12-09)
 
+> **Status note (2026-12-13).** This file is a record of how the project was built and is kept as written.
+> Since then: the repository is on GitHub and its main branch is `main` (called `master` here);
+> `scripts/topdeck_check.py` was replaced in plan 2 by `scripts/topdeck_fetch.py` and `scripts/topdeck_compare.py`;
+> paths under `/Users/xem/` are the first author's machine (the project folder is wherever the repository is
+> checked out); and the quality tools are installed by `scripts/setup_tools.py` with
+> `tree-sitter-language-pack==1.5.0`. Current setup instructions are in `README.md`.
+
 Evidence only. Nothing here is built yet. All results are from this machine, on this date.
 
 ## Discretion rules (owner instruction: stay out of trouble)

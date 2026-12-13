@@ -1,5 +1,12 @@
 # cEDH brain, plan 4: card ratings, insight groups and correlations
 
+> **Status note (2026-12-13).** This file is a record of how the project was built and is kept as written.
+> Since then: the repository is on GitHub and its main branch is `main` (called `master` here);
+> `scripts/topdeck_check.py` was replaced in plan 2 by `scripts/topdeck_fetch.py` and `scripts/topdeck_compare.py`;
+> paths under `/Users/xem/` are the first author's machine (the project folder is wherever the repository is
+> checked out); and the quality tools are installed by `scripts/setup_tools.py` with
+> `tree-sitter-language-pack==1.5.0`. Current setup instructions are in `README.md`.
+
 > **For agentic workers:** use superpowers:subagent-driven-development. Follow ub-mode (`.omp/skills/ub-mode/SKILL.md`): the failing test comes first, then the smallest change. Steps use checkbox syntax.
 
 **Goal:** for any commander with enough tournament decks, compare any deck's cards with that commander's tournament field: play rate, win-rate and top-cut differences (shrunk toward the commander's average, with a likely range), a rating per card, four insight groups, and associations within the commander's field (card pairs, combos, builds), all guarded against false findings. Spec section 7 ("Card ratings", "Correlations within one commander", "Safeguard against false findings"), build order step 7.

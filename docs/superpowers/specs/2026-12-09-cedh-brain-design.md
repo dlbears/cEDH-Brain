@@ -80,7 +80,7 @@ flowchart LR
 
 Locations:
 
-- Project folder: `/Users/xem/Coding/REA-Project/cEDH`, a local git repository with no remote.
+- Project folder: wherever the repository is checked out (`git rev-parse --show-toplevel`). The repository is hosted on GitHub; its main branch is `main`. (Updated 2026-12-13: the design first named one folder on the first author's machine and a local repository with no remote.)
 - Runtime data (caches, snapshots, saved decks, suggestions): `data/` in the project folder, not committed.
 - Secrets: `~/.config/cedh-brain/secrets.env`, outside the project, holding `TOPDECK_API_KEY`.
 
@@ -319,7 +319,7 @@ Riskiest data first. Each step is finished and checked before the next.
 - The failing test is written before the code.
 - Quality gates from crapper, dryer and mutator: every function under CRAP 10, duplication removed, tests checked by mutation testing. The tools are installed and checked at the start of the build; if a gate cannot run, that is reported, not skipped silently.
 - Small local commits. Each says why, what changed, and how it was proven.
-- The repository is local, with no remote. Nothing is pushed.
+- The repository is hosted on GitHub (updated 2026-12-13; it began as a local repository with no remote). Runtime data and secrets stay on the owner's computer and are never pushed.
 - The design may be improved during the build where good coding and testing practice calls for it.
 
 ## 14. Decisions taken during the build, not before
@@ -347,7 +347,7 @@ Approved by the owner and not to be changed without asking:
 - Every number labelled exact or estimate, with sample sizes.
 - Early live check of the tournament data before ratings and correlations are built.
 - ub-mode as the development discipline.
-- A local repository only, with no remote and nothing pushed.
+- A local tool: runtime data and secrets stay on the owner's computer. (Updated 2026-12-13: the code is now hosted on GitHub; the approved design was a local repository with no remote.)
 
 Implementation defaults, chosen by the builder and open to change when good practice calls for it:
 
