@@ -139,10 +139,19 @@ def test_an_unsaved_deck_in_the_comparison_offers_save_but_no_edit(page, running
 
 # --- keyboard ------------------------------------------------------------------------------------
 
+# The "1" key changes the address, so the page draws the screen again. The form already on the page is marked first:
+# waiting for an unmarked form with the focus back on the main region means the new screen is complete, however slow
+# the machine. A Tab pressed while the old screen was still up put the focus on a control that was then removed.
+ROUTE_SETTLED = """() => {
+  const form = document.getElementById('load-form');
+  return form && !form.dataset.before && document.activeElement === document.getElementById('app');
+}"""
+
+
 def test_keyboard_reaches_the_nav_the_tabs_and_the_panel(page):
+    page.evaluate("document.getElementById('load-form').dataset.before = 'the key press'")
     page.keyboard.press("1")
-    page.wait_for_selector("#load-form")
-    page.evaluate("document.getElementById('app').focus()")
+    page.wait_for_function(ROUTE_SETTLED)
     page.keyboard.press("Tab")
     tag = page.evaluate("document.activeElement.tagName")
     assert tag in ("A", "BUTTON", "SELECT", "INPUT", "TEXTAREA"), f"focus landed on {tag}"
