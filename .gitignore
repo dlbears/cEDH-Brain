@@ -5,6 +5,7 @@ __pycache__/
 .tools/
 .metrics/
 data/
+*.duckdb.wal
 .DS_Store
 docs/recon/reference/
 *.egg-info/

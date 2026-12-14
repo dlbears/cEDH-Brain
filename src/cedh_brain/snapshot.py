@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
+from cedh_brain.field.presentation import TOP_DECK_CREDIT
 from cedh_brain.windows import DAY_SECONDS
 
 DECK_SIZE = 100
@@ -224,12 +225,18 @@ def from_records(records: Iterable[dict], *, card_cache: dict[tuple, tuple] | No
 class Snapshot:
     def __init__(self, path: Path, tournaments: Iterable[Tournament] | None = None) -> None:
         self.path = path
+        self.credit = TOP_DECK_CREDIT
         saved = self._read() if tournaments is None else tournaments
         self._by_tid: dict[str, Tournament] = {t.tid: t for t in saved}
         self._sorted: list[Tournament] | None = None
         self._unsaved = 0
 
     def _read(self) -> list[Tournament]:
+        if self.path.suffix == ".duckdb":
+            from cedh_brain.tournaments.load import read_tournaments
+
+            tournaments, self.credit = read_tournaments(self.path)
+            return tournaments
         if not self.path.exists():
             return []
         with gzip.open(self.path, "rt", encoding="utf-8") as handle:
@@ -265,9 +272,14 @@ class Snapshot:
         temporary.replace(self.path)
         self._unsaved = 0
 
+    def _copy(self, tournaments: Iterable[Tournament]) -> Snapshot:
+        copy = Snapshot(self.path, tournaments)
+        copy.credit = self.credit
+        return copy
+
     def since(self, start: int) -> Snapshot:
         """A copy holding tournaments that began at or after start; undated ones cannot be placed and are left out."""
-        return Snapshot(self.path, (t for t in self._by_tid.values() if t.started_at is not None and t.started_at >= start))
+        return self._copy(t for t in self._by_tid.values() if t.started_at is not None and t.started_at >= start)
 
     def last_days(self, days: int) -> Snapshot:
         """The last days before the newest saved tournament, the same anchor the comparison with a saved page uses."""
@@ -276,7 +288,7 @@ class Snapshot:
 
     def min_players(self, players: int) -> Snapshot:
         """A copy holding tournaments with at least ``players`` standings, whether or not a standing has a deck."""
-        return Snapshot(self.path, (t for t in self._by_tid.values() if len(t.standings) >= players))
+        return self._copy(t for t in self._by_tid.values() if len(t.standings) >= players)
 
     def span(self) -> tuple[int, int] | None:
         starts = [t.started_at for t in self._by_tid.values() if t.started_at is not None]

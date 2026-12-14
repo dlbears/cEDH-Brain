@@ -12,7 +12,7 @@ import argparse
 import json
 import sys
 
-from cedh_brain.config import NO_SNAPSHOT, snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, resolve_snapshot
 from cedh_brain.field.field import CommanderField, build_field
 from cedh_brain.lab.calibrate import DEFAULT_RUNS, profile_table, render, run_all
 from cedh_brain.snapshot import Snapshot
@@ -22,7 +22,7 @@ KINNAN = "Kinnan, Bonder Prodigy"
 
 
 def _kinnan_field() -> CommanderField:
-    path = snapshot_path()
+    path = resolve_snapshot()
     if not path.exists():
         raise SystemExit(NO_SNAPSHOT.format(path=path))
     return build_field(Snapshot(path), [KINNAN], since_days=180)

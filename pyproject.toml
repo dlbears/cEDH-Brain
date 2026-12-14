@@ -3,7 +3,9 @@ name = "cedh-brain"
 version = "0.1.0"
 description = "Local deck building and comparison for competitive Commander"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "duckdb>=2.0.1",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "playwright>=1.50", "ruff>=0.8"]

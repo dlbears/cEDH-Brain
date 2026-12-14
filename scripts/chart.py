@@ -14,7 +14,7 @@ from cedh_brain.cards.store import CardDataError, CardStore
 from cedh_brain.charts.data import composition_curve, composition_type_bars, ratings_forest
 from cedh_brain.charts.svg import to_svg
 from cedh_brain.cli import SourceError, read_source
-from cedh_brain.config import NO_SNAPSHOT, data_dir, snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, data_dir, resolve_snapshot
 from cedh_brain.field.rating_report import rating_report_of
 from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.importers.load import load_deck
@@ -29,10 +29,10 @@ def make_store() -> CardStore:
     return CardStore(data_dir() / "cards", FETCH)
 
 
-def _chart(kind: str, deck, args: argparse.Namespace) -> dict:
+def _chart(kind: str, deck, args: argparse.Namespace, path) -> dict:
     payload = rating_report_of(
         deck,
-        Snapshot(snapshot_path()),
+        Snapshot(path),
         make_store(),
         data_dir() / "combos",
         FETCH,
@@ -70,13 +70,13 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    path = snapshot_path()
+    path = resolve_snapshot()
     if not path.exists():
         print(NO_SNAPSHOT.format(path=path), file=sys.stderr)
         return 1
     try:
         deck = load_deck(read_source(args.source), FETCH)
-        chart = _chart(args.kind, deck, args)
+        chart = _chart(args.kind, deck, args, path)
     except (SourceError, ImportFailed, CardDataError) as error:
         print(error, file=sys.stderr)
         return 1

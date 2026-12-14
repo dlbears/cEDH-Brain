@@ -16,7 +16,7 @@ from cedh_brain.cards.store import CardDataError, CardStore
 from cedh_brain.charts.data import composition_curve, composition_type_bars, ratings_forest
 from cedh_brain.charts.svg import to_svg
 from cedh_brain.cli import SourceError, read_source
-from cedh_brain.config import NO_SNAPSHOT, data_dir, snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, data_dir, resolve_snapshot
 from cedh_brain.field.rating_report import rating_report
 from cedh_brain.importers.spellbook import ImportFailed
 from cedh_brain.snapshot import Snapshot
@@ -79,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     except SourceError as error:
         print(error, file=sys.stderr)
         return 1
-    path = snapshot_path()
+    path = resolve_snapshot()
     if not path.exists():
         print(NO_SNAPSHOT.format(path=path), file=sys.stderr)
         return 1

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from cedh_brain.cards.store import CardDataError, CardStore
 from cedh_brain.cli import SourceError, read_source
-from cedh_brain.config import NO_SNAPSHOT, data_dir, snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, data_dir, resolve_snapshot
 from cedh_brain.deckstats.report import deck_report_of
 from cedh_brain.field.rating_report import rating_report_of
 from cedh_brain.fetch import fetch as default_fetch
@@ -92,7 +92,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _reports(args: Args, deck):
-    snapshot = snapshot_path()
+    snapshot = resolve_snapshot()
     if not snapshot.exists():
         raise SourceError(NO_SNAPSHOT.format(path=snapshot))
     combos = data_dir() / "combos"

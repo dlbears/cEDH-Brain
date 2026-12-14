@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from cedh_brain.cli import print_report
-from cedh_brain.config import NO_SNAPSHOT, data_dir, snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, data_dir, resolve_snapshot
 from cedh_brain.field.threat import pod_sets, threat_analysis
 from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.snapshot import Snapshot
@@ -52,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"cannot analyse the threats: {error}", file=sys.stderr)
         return 1
     root = data_dir() if args.data is None else args.data
-    path = snapshot_path(root)
+    path = resolve_snapshot(None, root)
     if not path.exists():
         print(NO_SNAPSHOT.format(path=path), file=sys.stderr)
         return 1

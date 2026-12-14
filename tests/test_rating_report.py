@@ -7,10 +7,10 @@ import pytest
 
 from cedh_brain.field.associations import builds
 from cedh_brain.field.insights import insights
+from cedh_brain.field.presentation import TOP_DECK_CREDIT
 from cedh_brain.field.rating_report import (
     CARD_CREDIT,
     COMBO_CREDIT,
-    TOP_DECK_CREDIT,
     RatingReport,
     rating_report,
 )

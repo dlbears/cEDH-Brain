@@ -18,7 +18,7 @@ tournament decks ("associated with"), never a claim that a card causes a result.
 
 - Python 3.12 or newer, on macOS or Linux (the deck store uses POSIX file locks).
 - [uv](https://docs.astral.sh/uv/) for the environment.
-- No runtime dependencies: the package uses the standard library only.
+- DuckDB is the one runtime dependency. It holds the tournament archive. Playwright, pytest and ruff are installed with the dev extra.
 
 ## Install
 
@@ -31,7 +31,8 @@ On Linux without Chromium's system libraries, use `uv run python -m playwright i
 
 ## Data
 
-Nothing the tool downloads is in the repository. It all lives in the data folder: `data/` in the checkout
+The tournament database `tournaments.duckdb` is in the repository: the pages scraped from TopDeck.gg and EDHTop16,
+and the standings read from them. Everything else the tool downloads lives in the data folder: `data/` in the checkout
 (git-ignored), or the folder named by the `CEDH_BRAIN_DATA` environment variable.
 
 | Path in the data folder | What it is | How it gets there |
@@ -44,8 +45,24 @@ Nothing the tool downloads is in the repository. It all lives in the data folder
 
 ### Tournament data
 
-The field statistics need the tournament snapshot. Without it the field scripts and the server stop with a message
-that says what is missing. The deck report (`scripts/deck_report.py`) and the rules lookup work without it.
+Field scripts and `scripts/serve.py` read `tournaments.duckdb` when the data folder has no
+`topdeck/snapshot.jsonl.gz` and `CEDH_BRAIN_DATA` is unset. A snapshot file in the data folder is used instead, which
+is how the sample fixture and `scripts/topdeck_fetch.py` stay separate from the scraped database. Without either file
+the field scripts and the server stop with a message that says what is missing. The deck report
+(`scripts/deck_report.py`) and the rules lookup work without tournament data.
+
+Refresh the database with one page at a time. A page already in the file is not requested again. The crawl stops
+before the file reaches GitHub's 100 MB limit.
+
+```bash
+uv run scripts/scrape_tournaments.py
+```
+
+The scraper does not call cedh.io and does not use a TopDeck API key. TopDeck bracket and deck pages answered
+HTTP 403 from this network, so the standings in the file come from EDHTop16.
+
+The TopDeck API download is still available when you have a key. It writes `topdeck/snapshot.jsonl.gz`, which the
+field scripts prefer over the database:
 
 1. Get a TopDeck.gg API key. It is free, from `topdeck.gg/developers`.
 2. Save it where the tool can read it, outside the repository. Either add this line to
@@ -158,22 +175,24 @@ Details, and why the tools' tree-sitter packages are pinned, are in
 
 The tool is a polite guest on other people's sites. Anyone working on it, person or agent, keeps to these rules:
 
-- **Documented sources only.** TopDeck.gg (tournaments), Scryfall (cards and rulings) and Commander Spellbook
-  (combos, and reading Moxfield and Archidekt links). EDHTop16 decklist pages are read one at a time when you paste
-  their link.
+- **Documented sources only.** TopDeck.gg and EDHTop16 (tournaments; the database is scraped from their pages),
+  Scryfall (cards and rulings) and Commander Spellbook (combos, and reading Moxfield and Archidekt links). EDHTop16
+  decklist pages are also read one at a time when you paste their link.
 - **Never call cedh.io.** Its numbers were used as a reference from pages saved by hand; the tool does not request
   anything from it.
 - **Sparse, read-only requests at human volume.** Scryfall requests are at least 0.25 seconds apart and batched 75
-  cards at a time. TopDeck.gg requests are 13 seconds apart. Answers are cached, and a cached answer is not asked for
-  again unless you pass a refresh flag.
+  cards at a time. TopDeck.gg API requests are 13 seconds apart. The tournament scraper requests one page at a time
+  and waits two seconds, and a page already in the database is not asked for again. Answers are cached, and a cached
+  answer is not asked for again unless you pass a refresh flag.
 - **A named client and visible credit.** Every request carries the user agent `cedh-brain/0.1 (local personal deck
   tool)`, and every report credits its sources.
 - **No login-gated or quota-limited feature is automated.**
 - **The TopDeck.gg download runs only with the owner's key and say-so.**
 - **Local only.** The server listens on 127.0.0.1. Your decks, the snapshot and the key stay on your computer.
 
-All network access goes through one function, `cedh_brain.fetch.fetch`. New code that needs a site takes that function
-as an argument; it does not open connections itself.
+Card, combo and TopDeck API requests go through `cedh_brain.fetch.fetch`. New code that needs a site takes that
+function as an argument. The tournament scraper is the exception: it uses Playwright, one page at a time, and stores
+each page in the database. Nothing calls cedh.io.
 
 ## Layout
 

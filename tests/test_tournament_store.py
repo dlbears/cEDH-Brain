@@ -1,0 +1,158 @@
+"""The tournament database: archived pages, parsed standings, and the snapshot the reports read."""
+
+import json
+
+import pytest
+
+from cedh_brain import config
+from cedh_brain.snapshot import Snapshot, is_complete
+from cedh_brain.tournaments.archive import Database
+from cedh_brain.tournaments.parse import index_page_url, parse_index_page, parse_tournament_page, tournament_page_url
+from cedh_brain.tournaments.scrape import Blocked, FetchFailed, challenge_note, scrape
+
+INDEX = """
+<html><script>{"tournaments":{"edges":[{"node":{"TID":"cup","name":"Cup","size":2,
+"tournamentDate":"2026-06-01T12:00:00.000Z","entries":[{"player":{"name":"Ada"}}]},"cursor":"1"}],
+"pageInfo":{"endCursor":null,"hasNextPage":false}}}</script></html>
+"""
+
+TOURNAMENT = """
+<html><script>{"tournament":{"id":"relay","entries":[
+{"id":"e1","standing":1,"wins":3,"losses":0,"draws":1,"decklistUrl":"/tournament/cup/decklist/ada",
+"player":{"name":"Ada","id":"p1"},"commander":{"name":"Kraum, Ludevic's Opus / Tymna the Weaver"}},
+{"id":"e2","standing":2,"wins":1,"losses":2,"draws":0,"decklistUrl":"/tournament/cup/decklist/bea",
+"player":{"name":"Bea","id":"p1"},"commander":{"name":"Kinnan, Bonder Prodigy"}}
+]}}</script></html>
+"""
+
+
+def decklist() -> str:
+    items = [{"count": 99, "card": {"name": "Sol Ring"}}]
+    commander = {"name": "Kinnan, Bonder Prodigy", "cards": [{"name": "Kinnan, Bonder Prodigy"}]}
+    return '"decklistItems": ' + json.dumps(items) + ', "commander": ' + json.dumps(commander)
+
+
+class FakeClient:
+    def __init__(self, pages: dict[str, tuple[int, bytes]]):
+        self.pages = pages
+        self.calls: list[str] = []
+
+    def fetch(self, logical_url: str, post: dict | None = None) -> tuple[int, bytes, str]:
+        self.calls.append(logical_url)
+        status, body = self.pages[logical_url]
+        return status, body, "text/html"
+
+
+def test_a_challenge_page_is_recognised_and_a_normal_cloudflare_beacon_is_not():
+    assert challenge_note(403, b"no") == "HTTP 403"
+    assert challenge_note(200, b"<title>Attention Required! | Cloudflare</title>") == "cloudflare challenge"
+    assert challenge_note(200, b"<script src='https://static.cloudflareinsights.com/beacon.min.js'></script>") is None
+
+
+def test_the_list_and_a_tournament_page_parse():
+    page = parse_index_page(INDEX)
+    assert page.has_next is False
+    assert page.rows[0].tid == "cup" and page.rows[0].winner == "Ada" and page.rows[0].started_at is not None
+    entries = parse_tournament_page(TOURNAMENT)
+    assert entries[0].commanders == ("Kraum, Ludevic's Opus", "Tymna the Weaver")
+    assert entries[0].decklist_url == "https://edhtop16.com/tournament/cup/decklist/ada"
+    assert entries[1].player_id != "p1"
+
+
+def test_a_page_in_the_archive_is_not_fetched_again(tmp_path):
+    ada = "https://edhtop16.com/tournament/cup/decklist/ada"
+    bea = "https://edhtop16.com/tournament/cup/decklist/bea"
+    pages = {
+        index_page_url(None): (200, INDEX.encode()),
+        tournament_page_url("cup"): (200, TOURNAMENT.encode()),
+        ada: (200, decklist().encode()),
+        bea: (200, decklist().encode()),
+    }
+    client = FakeClient(pages)
+    database = Database(tmp_path / "tournaments.duckdb")
+    first = scrape(database, client, lambda: None, max_bytes=None)
+    assert first.fetched == 4 and first.from_archive == 0
+    again = scrape(database, client, lambda: None, max_bytes=None)
+    assert again.fetched == 0 and again.from_archive == 2 and client.calls == list(pages)
+    assert database.get_page(ada) is not None and database.has_cards("cup", "p1")
+    database.close()
+    snapshot = Snapshot(database.path)
+    assert snapshot.credit == "Data provided by EDHTop16"
+    tournament = snapshot.tournaments()[0]
+    assert tournament.name == "Cup" and tournament.cut_known is False
+    assert len(tournament.standings) == 2
+    complete = [standing for standing in tournament.standings if is_complete(standing)]
+    assert [standing.player for standing in complete] == ["Bea"]
+
+
+def test_a_decklist_that_does_not_load_is_skipped(tmp_path):
+    ada = "https://edhtop16.com/tournament/cup/decklist/ada"
+    bea = "https://edhtop16.com/tournament/cup/decklist/bea"
+
+    class Flaky(FakeClient):
+        def fetch(self, logical_url: str, post: dict | None = None) -> tuple[int, bytes, str]:
+            if logical_url == ada:
+                raise FetchFailed(logical_url, "timeout")
+            return super().fetch(logical_url, post)
+
+    pages = {
+        index_page_url(None): (200, INDEX.encode()),
+        tournament_page_url("cup"): (200, TOURNAMENT.encode()),
+        bea: (200, decklist().encode()),
+    }
+    client = Flaky(pages)
+    database = Database(tmp_path / "tournaments.duckdb")
+    stats = scrape(database, client, lambda: None, max_bytes=None)
+    assert stats.stopped_for_failures is False
+    assert stats.failures == [f"timeout {ada}"]
+    assert database.has_cards("cup", "p1") is False
+    assert bea in client.calls
+    database.close()
+
+
+def test_a_block_stops_the_crawl_before_the_next_page(tmp_path):
+    pages = {
+        index_page_url(None): (200, INDEX.encode()),
+        tournament_page_url("cup"): (403, b"<title>Attention Required</title>"),
+    }
+    client = FakeClient(pages)
+    database = Database(tmp_path / "tournaments.duckdb")
+    stats = scrape(database, client, lambda: None, max_bytes=None)
+    assert isinstance(stats.blocked, Blocked)
+    assert stats.blocked.status == 403 and stats.blocked.url == tournament_page_url("cup")
+    assert client.calls == [index_page_url(None), tournament_page_url("cup")]
+    assert database.blocks()[0][0] == tournament_page_url("cup")
+    database.close()
+
+
+def test_the_size_cap_stops_before_another_fetch(tmp_path):
+    database = Database(tmp_path / "tournaments.duckdb")
+    database.put_page(index_page_url(None), source="edhtop16", status=200, body=INDEX.encode())
+    client = FakeClient({tournament_page_url("cup"): (200, TOURNAMENT.encode())})
+    stats = scrape(database, client, lambda: None, max_bytes=1)
+    assert stats.stopped_for_size and stats.fetched == 0 and client.calls == []
+    assert database.has_tournament("cup") is False
+    database.close()
+
+
+def test_the_default_data_folder_reads_the_database_and_an_override_does_not(tmp_path, monkeypatch):
+    monkeypatch.delenv("CEDH_BRAIN_DATA", raising=False)
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    database = tmp_path / "tournaments.duckdb"
+    database.write_bytes(b"x")
+    assert config.resolve_snapshot() == database
+    snap = tmp_path / "data" / "topdeck" / "snapshot.jsonl.gz"
+    snap.parent.mkdir(parents=True)
+    snap.write_bytes(b"x")
+    assert config.resolve_snapshot() == snap
+    other = tmp_path / "other"
+    monkeypatch.delenv("CEDH_BRAIN_DATA", raising=False)
+    snap.unlink()
+    assert config.resolve_snapshot(None, other) == other / "topdeck" / "snapshot.jsonl.gz"
+    monkeypatch.setenv("CEDH_BRAIN_DATA", str(tmp_path / "elsewhere"))
+    assert config.resolve_snapshot() == tmp_path / "elsewhere" / "topdeck" / "snapshot.jsonl.gz"
+
+
+def test_a_missing_list_is_refused():
+    with pytest.raises(ValueError, match="no tournaments"):
+        parse_index_page("<html>nothing</html>")

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Iterable
 
 from cedh_brain.commanders import commander_identity, commander_label
-from cedh_brain.config import NO_SNAPSHOT, snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, resolve_snapshot
 from cedh_brain.field.presentation import day_text
 from cedh_brain.fieldstats import (
     commander_entries,
@@ -23,8 +23,6 @@ from cedh_brain.fieldstats import (
 from cedh_brain.page import gap_with_samples
 from cedh_brain.snapshot import Snapshot
 from cedh_brain.windows import DAY_SECONDS, positive_int
-
-ATTRIBUTION = "Data provided by TopDeck.gg"
 
 
 def _share(value: float | None) -> str:
@@ -134,7 +132,7 @@ def report(
     _print_commander(snapshot, commanders)
     if reference_entries is not None and reference_days is not None:
         _print_reference(full, commanders, reference_entries, reference_days, min_players)
-    print(ATTRIBUTION)
+    print(full.credit)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -148,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--since-days", type=positive_int, help="only count tournaments from the last N days")
     parser.add_argument("--min-players", type=positive_int, help="only count tournaments of at least N players")
     args = parser.parse_args(argv)
-    path = Path(args.snapshot) if args.snapshot else snapshot_path()
+    path = resolve_snapshot(args.snapshot)
     if not path.exists():
         print(NO_SNAPSHOT.format(path=path), file=sys.stderr)
         return 1

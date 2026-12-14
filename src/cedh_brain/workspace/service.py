@@ -18,7 +18,7 @@ from cedh_brain.deck import Deck
 from cedh_brain.edit import EditResult, search_candidates, suggest_names
 from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.field.field import build_field
-from cedh_brain.field.presentation import CARD_CREDIT, COMBO_CREDIT, TOP_DECK_CREDIT
+from cedh_brain.field.presentation import CARD_CREDIT, COMBO_CREDIT
 from cedh_brain.field.ratings import card_stats
 from cedh_brain.importers.load import load_deck
 from cedh_brain.importers.spellbook import ImportFailed
@@ -168,7 +168,7 @@ class Workspace:
         return {
             "default_window_days": self.default_window_days,
             "snapshot": self.snapshot_path.name,
-            "credits": [TOP_DECK_CREDIT, CARD_CREDIT, COMBO_CREDIT],
+            "credits": [self.snapshot().credit, CARD_CREDIT, COMBO_CREDIT],
         }
 
     def list_decks(self) -> dict[str, Any]:

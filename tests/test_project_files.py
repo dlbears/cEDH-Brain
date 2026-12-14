@@ -57,7 +57,8 @@ def test_the_dev_extra_installs_what_the_suite_and_the_lint_need():
     dev = PROJECT["project"]["optional-dependencies"]["dev"]
     names = {re.split(r"[<>=!~ ]", requirement)[0] for requirement in dev}
     assert {"pytest", "playwright", "ruff"} <= names
-    assert PROJECT["project"]["dependencies"] == [], "the package itself stays standard-library only"
+    names = {re.split(r"[<>=!~ ]", requirement)[0] for requirement in PROJECT["project"]["dependencies"]}
+    assert names == {"duckdb"}
 
 
 def test_the_lock_file_is_tracked_not_ignored():

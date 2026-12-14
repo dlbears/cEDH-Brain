@@ -44,6 +44,37 @@ def snapshot_path(root: Path | None = None) -> Path:
     return (data_dir() if root is None else root) / "topdeck" / "snapshot.jsonl.gz"
 
 
+def tournament_db_path() -> Path:
+    """The scraped tournament database committed with the repository."""
+    return PROJECT_ROOT / "tournaments.duckdb"
+
+
+def _uses_project_data(root: Path | None) -> bool:
+    """True when the caller left the data folder on the project default, so the committed database applies."""
+    if os.environ.get("CEDH_BRAIN_DATA"):
+        return False
+    project = PROJECT_ROOT / "data"
+    return (data_dir() if root is None else root) == project
+
+
+def resolve_snapshot(explicit: str | Path | None = None, root: Path | None = None) -> Path:
+    """The snapshot a field script reads.
+
+    An explicit path wins, and so does a ``snapshot.jsonl.gz`` already in the data folder (the sample fixture
+    and ``topdeck_fetch.py``). Otherwise the project's default data folder uses the committed DuckDB file.
+    """
+    if explicit:
+        return Path(explicit)
+    folder = data_dir() if root is None else root
+    snap = snapshot_path(folder)
+    if snap.is_file():
+        return snap
+    database = tournament_db_path()
+    if _uses_project_data(root) and database.is_file():
+        return database
+    return snap
+
+
 def _how_to_set(name: str) -> str:
     source = f" (free, from {TOPDECK_KEY_SOURCE})" if name == TOPDECK_KEY else ""
     return (

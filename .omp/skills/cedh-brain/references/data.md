@@ -5,6 +5,7 @@
 | Data | Where | Recorded with it | Refreshed by |
 |---|---|---|---|
 | Tournament snapshot (TopDeck.gg records) | `data/topdeck/snapshot.jsonl.gz` | its date span, tournaments and players; the field report prints the window it used | `scripts/topdeck_fetch.py` (owner asks first) |
+| Tournament database (scraped TopDeck and EDHTop16 pages, and the standings read from them) | `tournaments.duckdb` in the checkout | the same span and counts; the credit line names the sites in the file | `scripts/scrape_tournaments.py` (owner asks first). Field scripts read this file when the data folder has no snapshot and `CEDH_BRAIN_DATA` is unset |
 | Card data (Scryfall: Oracle text, type, legality, colour identity) | `data/cards/` (one record per name) | `retrieved_at` for each card, printed with card answers | the card store fetches missing cards on first use; `card_rules.py --refresh` for rulings |
 | Scryfall rulings | `data/cards/rulings/` | `retrieved_at`; each ruling's date when Scryfall gives one | `scripts/card_rules.py CARD --refresh` (owner asks first) |
 | Combos (Commander Spellbook) | `data/combos/` | the retrieval time of the combo answer | `--refresh-combos` on any script that uses combos |
