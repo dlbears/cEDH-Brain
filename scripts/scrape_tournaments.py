@@ -9,6 +9,7 @@ import argparse
 import json
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 from cedh_brain.config import tournament_bundle, tournament_db_path
@@ -139,6 +140,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="write the remaining tournaments into tournament-days, one day per file, and leave the main database unchanged",
     )
+    parser.add_argument(
+        "--since",
+        default=None,
+        help="with --by-day, skip tournaments whose UTC day is before YYYY-MM-DD",
+    )
     return parser
 
 
@@ -187,6 +193,7 @@ def _main_days(args, path: Path) -> int:
             wait,
             archive,
             max_bytes=args.max_bytes,
+            since=args.since,
             progress=lambda message: print(message, flush=True),
         )
     finally:
@@ -207,6 +214,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.delay < 0:
         print("delay must be zero or more", file=sys.stderr)
         return 2
+    if args.since is not None:
+        try:
+            datetime.strptime(args.since, "%Y-%m-%d")
+        except ValueError:
+            print("since must be YYYY-MM-DD", file=sys.stderr)
+            return 2
     path = args.database if args.database is not None else tournament_db_path()
     if args.by_day:
         return _main_days(args, path)

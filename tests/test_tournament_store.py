@@ -205,6 +205,31 @@ def test_a_page_already_in_the_main_file_is_not_fetched_for_a_later_day(tmp_path
     assert {tournament.name for tournament in again.tournaments()} == {"Done", "Old"}
 
 
+def test_a_day_before_since_is_not_fetched(tmp_path):
+    from datetime import datetime, timezone
+
+    new_at = int(datetime(2025, 12, 13, 12, tzinfo=timezone.utc).timestamp())
+    old_at = int(datetime(2025, 12, 12, 12, tzinfo=timezone.utc).timestamp())
+    main = Database(tmp_path / "tournaments.duckdb")
+    main.upsert_catalog([("new", "New", new_at, 1, None), ("old", "Old", old_at, 1, None)])
+    main.close()
+    page = '<html><script>{"tournament":{"entries":[]}}</script></html>'
+    client = FakeClient({tournament_page_url("new"): (200, page.encode())})
+    archive = ArchiveIndex()
+    stats = scrape_days(
+        tmp_path / "tournaments.duckdb",
+        tmp_path / "tournament-days",
+        client,
+        lambda: None,
+        archive,
+        since="2025-12-13",
+    )
+    assert client.calls == [tournament_page_url("new")]
+    assert stats.fetched == 1
+    names = sorted(path.name for path in (tmp_path / "tournament-days").glob("*.duckdb"))
+    assert names == ["2025-12-13.duckdb"]
+
+
 def test_a_missing_list_is_refused():
     with pytest.raises(ValueError, match="no tournaments"):
         parse_index_page("<html>nothing</html>")

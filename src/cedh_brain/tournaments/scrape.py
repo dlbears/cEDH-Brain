@@ -367,12 +367,14 @@ def scrape_days(
     archive: ArchiveIndex,
     *,
     max_bytes: int = 90_000_000,
+    since: str | None = None,
     progress=None,
 ) -> ScrapeStats:
     """The tournaments not already stored, one file per day, newest day first.
 
     ``catalog`` is only read. A page already in ``archive`` is not requested. The crawl stops on a block.
     A day that would pass ``max_bytes`` continues in a second file for that day.
+    ``since`` is a UTC day ``YYYY-MM-DD``. Days before it are not fetched.
     """
     from cedh_brain.config import tournament_bundle
 
@@ -381,6 +383,8 @@ def scrape_days(
     total = ScrapeStats(failures=[])
     day_dir.mkdir(parents=True, exist_ok=True)
     for day in sorted(by_day, reverse=True):
+        if since is not None and day < since:
+            continue
         pending = list(by_day[day])
         part = 1
         while pending:
