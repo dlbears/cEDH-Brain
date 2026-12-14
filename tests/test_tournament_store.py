@@ -14,6 +14,7 @@ from cedh_brain.tournaments.scrape import (
     FetchFailed,
     HostPace,
     challenge_note,
+    proxy_from_env,
     scrape,
     scrape_assigned_days,
     scrape_days,
@@ -388,6 +389,21 @@ def test_day_workers_keep_separate_files_and_space_requests(tmp_path):
     paced.wait()
     paced.wait()
     assert slept == [1.0]
+
+
+def test_proxy_settings_come_from_the_environment_and_omit_secrets_from_errors():
+    assert proxy_from_env({}) is None
+    with pytest.raises(ValueError, match="incomplete") as raised:
+        proxy_from_env({"CEDH_PROXY_SERVER": "geo.example:1", "CEDH_PROXY_USERNAME": "user"})
+    assert "user" not in str(raised.value)
+    settings = proxy_from_env(
+        {
+            "CEDH_PROXY_SERVER": "geo.example:1",
+            "CEDH_PROXY_USERNAME": "user",
+            "CEDH_PROXY_PASSWORD": "secret-value",
+        }
+    )
+    assert settings == {"server": "http://geo.example:1", "username": "user", "password": "secret-value"}
 
 
 def test_a_missing_list_is_refused():

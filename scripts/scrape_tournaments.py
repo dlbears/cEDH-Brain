@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import multiprocessing
+import os
 import sys
 import time
 from datetime import datetime
@@ -27,6 +28,7 @@ from cedh_brain.tournaments.scrape import (
     PageClient,
     ScrapeStats,
     _Halted,
+    proxy_from_env,
     _pending_by_day,
     complete_tids,
     note_topdeck,
@@ -79,11 +81,14 @@ def _seed(database: Database) -> None:
 
 
 class _Browser(PageClient):
-    def __init__(self) -> None:
+    def __init__(self, proxy: dict[str, str] | None = None) -> None:
         from playwright.sync_api import sync_playwright
 
         self._playwright = sync_playwright().start()
-        self._browser = self._playwright.chromium.launch(headless=True)
+        launch = {"headless": True}
+        if proxy is not None:
+            launch["proxy"] = proxy
+        self._browser = self._playwright.chromium.launch(**launch)
         self._context = self._browser.new_context(user_agent=USER_AGENT, locale="en-US")
 
     def close(self) -> None:
@@ -160,6 +165,18 @@ def _parser() -> argparse.ArgumentParser:
         default=1,
         help="with --by-day, how many days to write at once; requests to one host still start at least --delay seconds apart",
     )
+    parser.add_argument(
+        "--direct-workers",
+        type=int,
+        default=0,
+        help="with --workers, how many of those workers connect directly; the rest use CEDH_PROXY_SERVER when it is set",
+    )
+    parser.add_argument(
+        "--proxy-delay",
+        type=float,
+        default=None,
+        help="seconds between request starts for the proxied workers; defaults to --delay",
+    )
     return parser
 
 
@@ -195,7 +212,15 @@ def _pending_file(path: Path, pending_days: set[str]) -> bool:
     return len(stem) >= 10 and day in pending_days
 
 
-def _day_process(days, pending, day_dir, archive_paths, delay, max_bytes, stop, lock, nxt, print_lock, results) -> None:
+def _redact(text: str) -> str:
+    for name in ("CEDH_PROXY_PASSWORD", "CEDH_PROXY_USERNAME"):
+        secret = os.environ.get(name, "")
+        if secret:
+            text = text.replace(secret, "***")
+    return text
+
+
+def _day_process(days, pending, day_dir, archive_paths, delay, max_bytes, stop, lock, nxt, print_lock, results, use_proxy) -> None:
     """One process, its own browser, and only its own day files."""
     browser = None
     try:
@@ -222,7 +247,7 @@ def _day_process(days, pending, day_dir, archive_paths, delay, max_bytes, stop, 
             with print_lock:
                 print(message, flush=True)
 
-        browser = _Browser()
+        browser = _Browser(proxy_from_env() if use_proxy else None)
         stats = scrape_assigned_days(
             list(days),
             pending,
@@ -238,7 +263,7 @@ def _day_process(days, pending, day_dir, archive_paths, delay, max_bytes, stop, 
         blocked = None if stats.blocked is None else (stats.blocked.status, stats.blocked.note, stats.blocked.url)
         results.put((stats.fetched, stats.from_archive, list(stats.failures or []), blocked, stats.stopped_for_failures))
     except Exception as error:
-        results.put((0, 0, [f"{error.__class__.__name__}: {error}"], None, True))
+        results.put((0, 0, [f"{_redact(error.__class__.__name__)}: {_redact(str(error))}"], None, True))
     finally:
         if browser is not None:
             browser.close()
@@ -256,14 +281,24 @@ def _main_parallel(args, path: Path) -> int:
     pending_days = set(days)
     shared = [str(file) for file in tournament_bundle(path) if not _pending_file(file, pending_days)]
     day_dir = path.parent / "tournament-days"
+    direct_count = min(max(args.direct_workers, 0), len(buckets))
+    proxy_count = len(buckets) - direct_count
+    if proxy_count and proxy_from_env() is None:
+        print("proxied workers need CEDH_PROXY_SERVER, CEDH_PROXY_USERNAME, and CEDH_PROXY_PASSWORD", file=sys.stderr)
+        return 2
+    if args.proxy_delay is not None and args.proxy_delay < 0:
+        print("proxy delay must be zero or more", file=sys.stderr)
+        return 2
+    proxy_delay = args.delay if args.proxy_delay is None else args.proxy_delay
     context = multiprocessing.get_context("fork")
     stop = context.Event()
-    lock = context.Lock()
-    nxt = context.Value("d", 0.0)
     print_lock = context.Lock()
     results = context.Queue()
+    direct_lock, direct_next = context.Lock(), context.Value("d", 0.0)
+    proxy_lock, proxy_next = context.Lock(), context.Value("d", 0.0)
     processes = []
-    for bucket in buckets:
+    for index, bucket in enumerate(buckets):
+        use_proxy = index >= direct_count
         subset = {day: by_day[day] for day in bucket}
         process = context.Process(
             target=_day_process,
@@ -272,13 +307,14 @@ def _main_parallel(args, path: Path) -> int:
                 subset,
                 str(day_dir),
                 shared,
-                args.delay,
+                proxy_delay if use_proxy else args.delay,
                 args.max_bytes,
                 stop,
-                lock,
-                nxt,
+                proxy_lock if use_proxy else direct_lock,
+                proxy_next if use_proxy else direct_next,
                 print_lock,
                 results,
+                use_proxy,
             ),
         )
         process.start()
@@ -358,6 +394,9 @@ def main(argv: list[str] | None = None) -> int:
             print("since must be YYYY-MM-DD", file=sys.stderr)
             return 2
     path = args.database if args.database is not None else tournament_db_path()
+    if args.direct_workers < 0:
+        print("direct workers must be zero or more", file=sys.stderr)
+        return 2
     if args.workers > 1 and not args.by_day:
         print("workers are only used with --by-day", file=sys.stderr)
         return 2

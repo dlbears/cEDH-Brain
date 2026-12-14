@@ -6,6 +6,7 @@ at least ``delay`` seconds apart, and a day file has only one writer.
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -173,6 +174,24 @@ class _TooManyFailures(Exception):
 
 class _Halted(Exception):
     """Another worker was blocked, so this one stops before its next request."""
+
+
+def proxy_from_env(environ: dict[str, str] | None = None) -> dict[str, str] | None:
+    """Playwright proxy settings from the environment, or None when no proxy is configured.
+
+    The error for a partial setup does not include the values.
+    """
+    env = os.environ if environ is None else environ
+    server = env.get("CEDH_PROXY_SERVER", "").strip()
+    username = env.get("CEDH_PROXY_USERNAME", "").strip()
+    password = env.get("CEDH_PROXY_PASSWORD", "")
+    if not server and not username and not password:
+        return None
+    if not server or not username or not password:
+        raise ValueError("proxy settings are incomplete")
+    if "://" not in server:
+        server = "http://" + server
+    return {"server": server, "username": username, "password": password}
 
 
 class HostPace:
