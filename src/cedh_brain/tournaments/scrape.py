@@ -1,7 +1,13 @@
-"""Walk EDHTop16 one page at a time. A page already in the archive is not requested again."""
+"""Walk EDHTop16 one page at a time. A page already in the archive is not requested again.
+
+Several workers may write different days at once. Requests to one host still start
+at least ``delay`` seconds apart, and a day file has only one writer.
+"""
 
 from __future__ import annotations
 
+import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -132,6 +138,7 @@ class _Crawl:
         if self._over_budget():
             self.stats.stopped_for_size = True
             raise _SizeLimit
+        self.wait()
         status, body, content_type = self.client.fetch(logical_url, post)
         self.database.put_page(
             logical_url,
@@ -145,7 +152,6 @@ class _Crawl:
         self._since_checkpoint += 1
         if self.archive is not None:
             self.archive.remember(logical_url, self.database.path)
-        self.wait()
         note = challenge_note(status, body)
         if note is not None:
             self.database.put_block(logical_url, status, note)
@@ -163,6 +169,40 @@ class _SizeLimit(Exception):
 
 class _TooManyFailures(Exception):
     pass
+
+
+class _Halted(Exception):
+    """Another worker was blocked, so this one stops before its next request."""
+
+
+class HostPace:
+    """The earliest moment the next request to one host may start.
+
+    The lock covers only the reservation. The request itself happens after ``wait`` returns,
+    so workers overlap slow pages without starting two requests inside the gap.
+    """
+
+    def __init__(self, gap: float, lock=None, nxt=None, clock=None, sleep=None) -> None:
+        self.gap = gap
+        self._lock = lock if lock is not None else threading.Lock()
+        self._local_next = 0.0
+        self._shared = nxt
+        self._clock = clock or time.monotonic
+        self._sleep = sleep or time.sleep
+
+    def wait(self) -> None:
+        with self._lock:
+            now = self._clock()
+            previous = self._shared.value if self._shared is not None else self._local_next
+            slot = previous if previous > now else now
+            nxt = slot + self.gap
+            if self._shared is not None:
+                self._shared.value = nxt
+            else:
+                self._local_next = nxt
+            delay = slot - now
+        if delay > 0:
+            self._sleep(delay)
 
 
 def _list_payload(cursor: str) -> dict:
@@ -374,6 +414,88 @@ def _absorb(total: ScrapeStats, part: ScrapeStats) -> None:
         total.blocked = part.blocked
 
 
+def ordered_days(by_day: dict[str, list[tuple]], since: str | None) -> list[str]:
+    """Newest day first. Days before ``since`` are left out."""
+    days = sorted(by_day, reverse=True)
+    if since is None:
+        return days
+    return [day for day in days if day >= since]
+
+
+def spread_days(days: list[str], workers: int) -> list[list[str]]:
+    """Give each worker its own days. A day is never in two lists."""
+    count = min(workers, len(days))
+    if count <= 0:
+        return []
+    buckets: list[list[str]] = [[] for _ in range(count)]
+    for index, day in enumerate(days):
+        buckets[index % count].append(day)
+    return buckets
+
+
+def scrape_assigned_days(
+    days: list[str],
+    by_day: dict[str, list[tuple]],
+    day_dir: Path,
+    client: PageClient,
+    wait,
+    archive: ArchiveIndex,
+    *,
+    max_bytes: int = 90_000_000,
+    progress=None,
+) -> ScrapeStats:
+    """Write ``days`` only. The caller must not hand the same day to another writer."""
+    total = ScrapeStats(failures=[])
+    day_dir.mkdir(parents=True, exist_ok=True)
+    for day in days:
+        pending = list(by_day.get(day, []))
+        part = 1
+        stop = False
+        while pending and not stop:
+            path = _day_path(day_dir, day, part)
+            while path.is_file() and path.stat().st_size >= max_bytes:
+                part += 1
+                path = _day_path(day_dir, day, part)
+            database = Database(path)
+            crawl = _Crawl(database, client, wait, max_bytes=None, progress=progress, archive=archive)
+            try:
+                while pending:
+                    if database.counts()["tournaments"] and database.file_size() >= max_bytes:
+                        break
+                    tid, name, started_at = pending.pop(0)
+                    _one_tournament(crawl, tid, name, started_at)
+                    crawl.note(f"tournament {day} {tid}")
+            except Blocked as blocked:
+                database.put_block(blocked.url, blocked.status, blocked.note)
+                crawl.stats.blocked = blocked
+                database.set_meta("stopped", f"blocked {blocked.status} {blocked.url}")
+                stop = True
+            except _Halted:
+                database.set_meta("stopped", "halted")
+                stop = True
+            except _TooManyFailures:
+                crawl.stats.stopped_for_failures = True
+                database.set_meta("stopped", "fetch failures")
+                stop = True
+            finally:
+                _absorb(total, crawl.stats)
+                counts = database.counts()
+                size = database.file_size()
+                database.checkpoint()
+                database.close()
+            if counts["tournaments"] == 0 and counts["pages"] == 0 and path.is_file():
+                path.unlink()
+            else:
+                archive.add_file(path)
+                if progress is not None:
+                    progress(f"file {path} {size} bytes tournaments {counts['tournaments']} pages {counts['pages']}")
+            if stop:
+                return total
+            if pending:
+                part += 1
+    return total
+
+
 def scrape_days(
     catalog: Path,
     day_dir: Path,
@@ -395,48 +517,5 @@ def scrape_days(
 
     done = complete_tids(tournament_bundle(catalog))
     by_day = _pending_by_day(catalog, done)
-    total = ScrapeStats(failures=[])
-    day_dir.mkdir(parents=True, exist_ok=True)
-    for day in sorted(by_day, reverse=True):
-        if since is not None and day < since:
-            continue
-        pending = list(by_day[day])
-        part = 1
-        while pending:
-            path = _day_path(day_dir, day, part)
-            while path.is_file() and path.stat().st_size >= max_bytes:
-                part += 1
-                path = _day_path(day_dir, day, part)
-            database = Database(path)
-            crawl = _Crawl(database, client, wait, max_bytes=None, progress=progress, archive=archive)
-            try:
-                while pending:
-                    if database.counts()["tournaments"] and database.file_size() >= max_bytes:
-                        break
-                    tid, name, started_at = pending.pop(0)
-                    _one_tournament(crawl, tid, name, started_at)
-                    crawl.note(f"tournament {day} {tid}")
-            except Blocked as blocked:
-                database.put_block(blocked.url, blocked.status, blocked.note)
-                crawl.stats.blocked = blocked
-                database.set_meta("stopped", f"blocked {blocked.status} {blocked.url}")
-            except _TooManyFailures:
-                crawl.stats.stopped_for_failures = True
-                database.set_meta("stopped", "fetch failures")
-            finally:
-                _absorb(total, crawl.stats)
-                counts = database.counts()
-                size = database.file_size()
-                database.checkpoint()
-                database.close()
-            if counts["tournaments"] == 0 and counts["pages"] == 0 and path.is_file():
-                path.unlink()
-            else:
-                archive.add_file(path)
-                if progress is not None:
-                    progress(f"file {path} {size} bytes tournaments {counts['tournaments']} pages {counts['pages']}")
-            if total.blocked is not None or total.stopped_for_failures:
-                return total
-            if pending:
-                part += 1
-    return total
+    days = ordered_days(by_day, since)
+    return scrape_assigned_days(days, by_day, day_dir, client, wait, archive, max_bytes=max_bytes, progress=progress)

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import sys
 import time
 from datetime import datetime
@@ -22,11 +23,18 @@ from cedh_brain.tournaments.scrape import (
     GRAPHQL_URL,
     ORIGIN,
     FetchFailed,
+    HostPace,
     PageClient,
     ScrapeStats,
+    _Halted,
+    _pending_by_day,
+    complete_tids,
     note_topdeck,
+    ordered_days,
     scrape,
+    scrape_assigned_days,
     scrape_days,
+    spread_days,
 )
 from cedh_brain.windows import positive_int
 
@@ -146,6 +154,12 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="with --by-day, skip tournaments whose UTC day is before YYYY-MM-DD",
     )
+    parser.add_argument(
+        "--workers",
+        type=positive_int,
+        default=1,
+        help="with --by-day, how many days to write at once; requests to one host still start at least --delay seconds apart",
+    )
     return parser
 
 
@@ -173,6 +187,128 @@ def _report(path: Path, counts: dict[str, int], size: int, blocks: list[tuple[st
         print(f"snapshot {len(tournaments)} tournaments, {entries} entries, {complete} complete decks, credit {snapshot.credit}")
         if span is not None:
             print(f"span {span[0]} to {span[1]}")
+
+
+def _pending_file(path: Path, pending_days: set[str]) -> bool:
+    stem = path.name.removesuffix(".duckdb")
+    day = stem[:10]
+    return len(stem) >= 10 and day in pending_days
+
+
+def _day_process(days, pending, day_dir, archive_paths, delay, max_bytes, stop, lock, nxt, print_lock, results) -> None:
+    """One process, its own browser, and only its own day files."""
+    browser = None
+    try:
+        pace = HostPace(delay, lock=lock, nxt=nxt)
+        archive = ArchiveIndex()
+        for file in archive_paths:
+            archive.add_file(Path(file))
+        for day in days:
+            part = 1
+            while True:
+                name = f"{day}.duckdb" if part == 1 else f"{day}-{part}.duckdb"
+                file = Path(day_dir) / name
+                if not file.is_file():
+                    break
+                archive.add_file(file)
+                part += 1
+
+        def wait() -> None:
+            if stop.is_set():
+                raise _Halted()
+            pace.wait()
+
+        def progress(message: str) -> None:
+            with print_lock:
+                print(message, flush=True)
+
+        browser = _Browser()
+        stats = scrape_assigned_days(
+            list(days),
+            pending,
+            Path(day_dir),
+            browser,
+            wait,
+            archive,
+            max_bytes=max_bytes,
+            progress=progress,
+        )
+        if stats.blocked is not None:
+            stop.set()
+        blocked = None if stats.blocked is None else (stats.blocked.status, stats.blocked.note, stats.blocked.url)
+        results.put((stats.fetched, stats.from_archive, list(stats.failures or []), blocked, stats.stopped_for_failures))
+    except Exception as error:
+        results.put((0, 0, [f"{error.__class__.__name__}: {error}"], None, True))
+    finally:
+        if browser is not None:
+            browser.close()
+
+
+def _main_parallel(args, path: Path) -> int:
+    """Several day writers. TopDeck is not contacted, and no two writers open the same file."""
+    done = complete_tids(tournament_bundle(path))
+    by_day = _pending_by_day(path, done)
+    days = ordered_days(by_day, args.since)
+    buckets = spread_days(days, args.workers)
+    if not buckets:
+        print("fetched 0 pages; served 0 from the archive")
+        return 0
+    pending_days = set(days)
+    shared = [str(file) for file in tournament_bundle(path) if not _pending_file(file, pending_days)]
+    day_dir = path.parent / "tournament-days"
+    context = multiprocessing.get_context("fork")
+    stop = context.Event()
+    lock = context.Lock()
+    nxt = context.Value("d", 0.0)
+    print_lock = context.Lock()
+    results = context.Queue()
+    processes = []
+    for bucket in buckets:
+        subset = {day: by_day[day] for day in bucket}
+        process = context.Process(
+            target=_day_process,
+            args=(
+                bucket,
+                subset,
+                str(day_dir),
+                shared,
+                args.delay,
+                args.max_bytes,
+                stop,
+                lock,
+                nxt,
+                print_lock,
+                results,
+            ),
+        )
+        process.start()
+        processes.append(process)
+    for process in processes:
+        process.join()
+    fetched = 0
+    served = 0
+    failures: list[str] = []
+    blocked = None
+    stopped = False
+    for _process in processes:
+        part_fetched, part_served, part_failures, part_blocked, part_stopped = results.get()
+        fetched += part_fetched
+        served += part_served
+        failures.extend(part_failures)
+        stopped = stopped or part_stopped
+        if part_blocked is not None and blocked is None:
+            blocked = part_blocked
+    crashed = any(process.exitcode not in (0, None) for process in processes)
+    print(f"fetched {fetched} pages; served {served} from the archive")
+    for failure in failures:
+        print(f"failed {failure}")
+    if blocked is not None:
+        status, note, url = blocked
+        print(f"EDHTop16 stopped: {note} {url}")
+        return 1
+    if stopped or crashed:
+        return 1
+    return 0
 
 
 def _main_days(args, path: Path) -> int:
@@ -222,7 +358,12 @@ def main(argv: list[str] | None = None) -> int:
             print("since must be YYYY-MM-DD", file=sys.stderr)
             return 2
     path = args.database if args.database is not None else tournament_db_path()
+    if args.workers > 1 and not args.by_day:
+        print("workers are only used with --by-day", file=sys.stderr)
+        return 2
     if args.by_day:
+        if args.workers > 1:
+            return _main_parallel(args, path)
         return _main_days(args, path)
     database = Database(path)
     browser = _Browser()

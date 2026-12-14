@@ -9,7 +9,17 @@ from cedh_brain.snapshot import Snapshot, is_complete
 from cedh_brain.tournaments.archive import ArchiveIndex, Database
 from cedh_brain.tournaments.parse import index_page_url, parse_index_page, parse_tournament_page, tournament_page_url
 from cedh_brain.tournaments.coverage import load_edh_coverage
-from cedh_brain.tournaments.scrape import Blocked, FetchFailed, challenge_note, scrape, scrape_days, topdeck_urls_to_fetch
+from cedh_brain.tournaments.scrape import (
+    Blocked,
+    FetchFailed,
+    HostPace,
+    challenge_note,
+    scrape,
+    scrape_assigned_days,
+    scrape_days,
+    spread_days,
+    topdeck_urls_to_fetch,
+)
 
 INDEX = """
 <html><script>{"tournaments":{"edges":[{"node":{"TID":"cup","name":"Cup","size":2,
@@ -316,6 +326,68 @@ def test_a_topdeck_url_already_stored_by_edhtop16_is_not_fetched(tmp_path):
     coverage = load_edh_coverage([tmp_path / "tournaments.duckdb"])
     assert ("cheba-hut-cedh-league-week-6", "wo2QYvrDXuPlx0C2NnA74VXhW3v2") in coverage.decks
     assert ("cheba-hut-cedh-league-week-6", "not-stored") not in coverage.decks
+
+
+def test_day_workers_keep_separate_files_and_space_requests(tmp_path):
+    import threading
+    import time
+
+    page = '<html><script>{"tournament":{"entries":[]}}</script></html>'
+    client = FakeClient(
+        {
+            tournament_page_url("one"): (200, page.encode()),
+            tournament_page_url("two"): (200, page.encode()),
+        }
+    )
+    started: list[float] = []
+    gate = threading.Lock()
+    original = client.fetch
+
+    def fetch(logical_url: str, post: dict | None = None):
+        with gate:
+            started.append(time.monotonic())
+        return original(logical_url, post)
+
+    client.fetch = fetch
+    pace = HostPace(0.05)
+    by_day = {
+        "2026-12-05": [("one", "One", 1)],
+        "2026-12-04": [("two", "Two", 2)],
+    }
+    buckets = spread_days(["2026-12-05", "2026-12-04"], 4)
+    assert buckets == [["2026-12-05"], ["2026-12-04"]]
+    errors: list[BaseException] = []
+
+    def run(bucket: list[str]) -> None:
+        try:
+            scrape_assigned_days(bucket, by_day, tmp_path / "tournament-days", client, pace.wait, ArchiveIndex())
+        except Exception as error:
+            errors.append(error)
+
+    threads = [threading.Thread(target=run, args=(bucket,)) for bucket in buckets]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert errors == []
+    names = sorted(path.name for path in (tmp_path / "tournament-days").glob("*.duckdb"))
+    assert names == ["2026-12-04.duckdb", "2026-12-05.duckdb"]
+    assert len(started) == 2 and abs(started[1] - started[0]) >= 0.04
+
+    clock = {"now": 0.0}
+    slept: list[float] = []
+
+    def fake_clock() -> float:
+        return clock["now"]
+
+    def fake_sleep(delay: float) -> None:
+        slept.append(delay)
+        clock["now"] += delay
+
+    paced = HostPace(1.0, clock=fake_clock, sleep=fake_sleep)
+    paced.wait()
+    paced.wait()
+    assert slept == [1.0]
 
 
 def test_a_missing_list_is_refused():
