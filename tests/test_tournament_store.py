@@ -6,9 +6,9 @@ import pytest
 
 from cedh_brain import config
 from cedh_brain.snapshot import Snapshot, is_complete
-from cedh_brain.tournaments.archive import Database
+from cedh_brain.tournaments.archive import ArchiveIndex, Database
 from cedh_brain.tournaments.parse import index_page_url, parse_index_page, parse_tournament_page, tournament_page_url
-from cedh_brain.tournaments.scrape import Blocked, FetchFailed, challenge_note, scrape
+from cedh_brain.tournaments.scrape import Blocked, FetchFailed, challenge_note, scrape, scrape_days
 
 INDEX = """
 <html><script>{"tournaments":{"edges":[{"node":{"TID":"cup","name":"Cup","size":2,
@@ -151,6 +151,58 @@ def test_the_default_data_folder_reads_the_database_and_an_override_does_not(tmp
     assert config.resolve_snapshot(None, other) == other / "topdeck" / "snapshot.jsonl.gz"
     monkeypatch.setenv("CEDH_BRAIN_DATA", str(tmp_path / "elsewhere"))
     assert config.resolve_snapshot() == tmp_path / "elsewhere" / "topdeck" / "snapshot.jsonl.gz"
+
+
+def _standing(player_id: str, player: str) -> dict:
+    return {
+        "player_id": player_id,
+        "player": player,
+        "standing": 1,
+        "wins": 1,
+        "draws": 0,
+        "losses": 0,
+        "commanders": ("Kinnan, Bonder Prodigy",),
+        "decklist_url": None,
+    }
+
+
+def test_day_files_are_read_with_the_main_database(tmp_path):
+    main = Database(tmp_path / "tournaments.duckdb")
+    main.save_tournament("cup", source="edhtop16", name="Cup", started_at=1, standings=[_standing("p", "Ada")])
+    main.close()
+    day = Database(tmp_path / "tournament-days" / "2026-06-02.duckdb")
+    day.save_tournament("other", source="edhtop16", name="Other", started_at=2, standings=[_standing("q", "Bea")])
+    day.close()
+    snapshot = Snapshot(tmp_path / "tournaments.duckdb")
+    assert {tournament.tid for tournament in snapshot.tournaments()} == {"cup", "other"}
+    assert snapshot.credit == "Data provided by EDHTop16"
+
+
+def test_a_page_already_in_the_main_file_is_not_fetched_for_a_later_day(tmp_path):
+    main = Database(tmp_path / "tournaments.duckdb")
+    main.upsert_catalog(
+        [
+            ("old", "Old", 1_700_000_000, 2, "Ada"),
+            ("done", "Done", 1_700_000_000, 1, "Bea"),
+        ]
+    )
+    main.save_tournament("done", source="edhtop16", name="Done", started_at=1_700_000_000, standings=[_standing("p", "Bea")])
+    main.put_page(tournament_page_url("old"), source="edhtop16", status=200, body=TOURNAMENT.encode())
+    main.close()
+    ada = "https://edhtop16.com/tournament/cup/decklist/ada"
+    bea = "https://edhtop16.com/tournament/cup/decklist/bea"
+    client = FakeClient({ada: (200, decklist().encode()), bea: (200, decklist().encode())})
+    archive = ArchiveIndex()
+    archive.add_file(tmp_path / "tournaments.duckdb")
+    stats = scrape_days(tmp_path / "tournaments.duckdb", tmp_path / "tournament-days", client, lambda: None, archive)
+    assert tournament_page_url("old") not in client.calls
+    assert tournament_page_url("done") not in client.calls
+    assert stats.fetched == 2 and stats.from_archive >= 1
+    files = list((tmp_path / "tournament-days").glob("*.duckdb"))
+    assert len(files) == 1
+    assert Snapshot(files[0]).tournaments()[0].name == "Old"
+    again = Snapshot(tmp_path / "tournaments.duckdb")
+    assert {tournament.name for tournament in again.tournaments()} == {"Done", "Old"}
 
 
 def test_a_missing_list_is_refused():

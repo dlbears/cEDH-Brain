@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+import duckdb
 
 from cedh_brain.importers.edhtop16 import parse_decklist_page
 from cedh_brain.importers.spellbook import ImportFailed
-from cedh_brain.tournaments.archive import Database
+from cedh_brain.tournaments.archive import ArchiveIndex, Database
 from cedh_brain.tournaments.parse import (
     ORIGIN,
     IndexPage,
@@ -73,12 +77,21 @@ class ScrapeStats:
 
 
 class _Crawl:
-    def __init__(self, database: Database, client: PageClient, wait, max_bytes: int | None, progress) -> None:
+    def __init__(
+        self,
+        database: Database,
+        client: PageClient,
+        wait,
+        max_bytes: int | None,
+        progress,
+        archive: ArchiveIndex | None = None,
+    ) -> None:
         self.database = database
         self.client = client
         self.wait = wait
         self.max_bytes = max_bytes
         self.progress = progress
+        self.archive = archive
         self.stats = ScrapeStats(failures=[])
         self._since_checkpoint = 0
         self.failures = 0
@@ -107,6 +120,8 @@ class _Crawl:
 
     def obtain(self, logical_url: str, source: str, post: dict | None = None) -> tuple[int, bytes]:
         saved = self.database.get_page(logical_url)
+        if saved is None and self.archive is not None:
+            saved = self.archive.get(logical_url)
         if saved is not None:
             self.stats.from_archive += 1
             status, body = saved
@@ -128,6 +143,8 @@ class _Crawl:
         )
         self.stats.fetched += 1
         self._since_checkpoint += 1
+        if self.archive is not None:
+            self.archive.remember(logical_url, self.database.path)
         self.wait()
         note = challenge_note(status, body)
         if note is not None:
@@ -273,3 +290,134 @@ def scrape(database: Database, client: PageClient, wait, *, max_bytes: int | Non
     if crawl.stats.stopped_for_size:
         database.set_meta("stopped", "size")
     return crawl.stats
+
+
+def _read_only(path: Path):
+    return duckdb.connect(str(path), read_only=True)
+
+
+def complete_tids(paths: list[Path]) -> set[str]:
+    """Tournaments whose standings are stored and whose decklists, where the page named one, have cards."""
+    done: set[str] = set()
+    for path in paths:
+        if not path.is_file():
+            continue
+        connection = _read_only(path)
+        try:
+            rows = connection.execute(
+                """
+                select tid from tournaments t
+                where not exists (
+                    select 1 from standings s
+                    where s.tid = t.tid
+                      and s.decklist_url is not null
+                      and not exists (
+                          select 1 from standing_cards c
+                          where c.tid = s.tid and c.player_id = s.player_id
+                      )
+                )
+                """
+            ).fetchall()
+        finally:
+            connection.close()
+        done.update(row[0] for row in rows)
+    return done
+
+
+def _day_key(started_at: int) -> str:
+    return datetime.fromtimestamp(started_at, tz=timezone.utc).strftime("%Y-%m-%d")
+
+
+def _pending_by_day(catalog: Path, done: set[str]) -> dict[str, list[tuple]]:
+    connection = _read_only(catalog)
+    try:
+        rows = connection.execute(
+            "select tid, name, started_at from catalog where started_at is not null order by started_at desc, tid"
+        ).fetchall()
+    finally:
+        connection.close()
+    by_day: dict[str, list[tuple]] = {}
+    for tid, name, started_at in rows:
+        if tid in done:
+            continue
+        by_day.setdefault(_day_key(int(started_at)), []).append((tid, name, int(started_at)))
+    return by_day
+
+
+def _day_path(folder: Path, day: str, part: int) -> Path:
+    name = f"{day}.duckdb" if part == 1 else f"{day}-{part}.duckdb"
+    return folder / name
+
+
+def _absorb(total: ScrapeStats, part: ScrapeStats) -> None:
+    total.fetched += part.fetched
+    total.from_archive += part.from_archive
+    if part.failures:
+        total.failures.extend(part.failures)
+    total.stopped_for_failures = total.stopped_for_failures or part.stopped_for_failures
+    if part.blocked is not None and total.blocked is None:
+        total.blocked = part.blocked
+
+
+def scrape_days(
+    catalog: Path,
+    day_dir: Path,
+    client: PageClient,
+    wait,
+    archive: ArchiveIndex,
+    *,
+    max_bytes: int = 90_000_000,
+    progress=None,
+) -> ScrapeStats:
+    """The tournaments not already stored, one file per day, newest day first.
+
+    ``catalog`` is only read. A page already in ``archive`` is not requested. The crawl stops on a block.
+    A day that would pass ``max_bytes`` continues in a second file for that day.
+    """
+    from cedh_brain.config import tournament_bundle
+
+    done = complete_tids(tournament_bundle(catalog))
+    by_day = _pending_by_day(catalog, done)
+    total = ScrapeStats(failures=[])
+    day_dir.mkdir(parents=True, exist_ok=True)
+    for day in sorted(by_day, reverse=True):
+        pending = list(by_day[day])
+        part = 1
+        while pending:
+            path = _day_path(day_dir, day, part)
+            while path.is_file() and path.stat().st_size >= max_bytes:
+                part += 1
+                path = _day_path(day_dir, day, part)
+            database = Database(path)
+            crawl = _Crawl(database, client, wait, max_bytes=None, progress=progress, archive=archive)
+            try:
+                while pending:
+                    if database.counts()["tournaments"] and database.file_size() >= max_bytes:
+                        break
+                    tid, name, started_at = pending.pop(0)
+                    _one_tournament(crawl, tid, name, started_at)
+                    crawl.note(f"tournament {day} {tid}")
+            except Blocked as blocked:
+                database.put_block(blocked.url, blocked.status, blocked.note)
+                crawl.stats.blocked = blocked
+                database.set_meta("stopped", f"blocked {blocked.status} {blocked.url}")
+            except _TooManyFailures:
+                crawl.stats.stopped_for_failures = True
+                database.set_meta("stopped", "fetch failures")
+            finally:
+                _absorb(total, crawl.stats)
+                counts = database.counts()
+                size = database.file_size()
+                database.checkpoint()
+                database.close()
+            if counts["tournaments"] == 0 and counts["pages"] == 0 and path.is_file():
+                path.unlink()
+            else:
+                archive.add_file(path)
+                if progress is not None:
+                    progress(f"file {path} {size} bytes tournaments {counts['tournaments']} pages {counts['pages']}")
+            if total.blocked is not None or total.stopped_for_failures:
+                return total
+            if pending:
+                part += 1
+    return total

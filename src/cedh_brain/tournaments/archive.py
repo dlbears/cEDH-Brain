@@ -82,6 +82,44 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class ArchiveIndex:
+    """Pages already stored in any tournament file. A hit is not fetched again."""
+
+    def __init__(self) -> None:
+        self._where: dict[str, Path] = {}
+
+    def add_file(self, path: Path) -> None:
+        file = Path(path)
+        if not file.is_file():
+            return
+        connection = duckdb.connect(str(file), read_only=True)
+        try:
+            for (url,) in connection.execute("select url from pages").fetchall():
+                self._where.setdefault(url, file)
+        finally:
+            connection.close()
+
+    def __contains__(self, url: str) -> bool:
+        return url in self._where
+
+    def get(self, url: str) -> tuple[int, bytes] | None:
+        file = self._where.get(url)
+        if file is None:
+            return None
+        connection = duckdb.connect(str(file), read_only=True)
+        try:
+            row = connection.execute("select status, body from pages where url = ?", [url]).fetchone()
+        finally:
+            connection.close()
+        if row is None:
+            return None
+        return int(row[0]), gzip.decompress(row[1])
+
+    def remember(self, url: str, path: Path) -> None:
+        """A page just stored in ``path``. Later days must not request it."""
+        self._where.setdefault(url, Path(path))
+
+
 class Database:
     """The tournament file. Pages are stored gzipped; a page already stored is never fetched again."""
 

@@ -18,6 +18,57 @@ def _shared(cache: dict[tuple, tuple], card: tuple) -> tuple:
     return found
 
 
+def _merge_tournament(base: Tournament, extra: Tournament) -> Tournament:
+    """Standings from both files. A deck stored in only one of them is kept."""
+    extra_by_id = {standing.player_id: standing for standing in extra.standings}
+    standings = []
+    seen = set()
+    for standing in base.standings:
+        other = extra_by_id.get(standing.player_id)
+        if standing.cards is None and other is not None and other.cards is not None:
+            standings.append(other)
+        else:
+            standings.append(standing)
+        seen.add(standing.player_id)
+    for standing in extra.standings:
+        if standing.player_id not in seen:
+            standings.append(standing)
+    return Tournament(
+        tid=base.tid,
+        name=base.name or extra.name,
+        started_at=base.started_at if base.started_at is not None else extra.started_at,
+        top_cut=base.top_cut if base.top_cut is not None else extra.top_cut,
+        standings=tuple(standings),
+        cut_player_ids=base.cut_player_ids | extra.cut_player_ids,
+        cut_known=base.cut_known or extra.cut_known,
+    )
+
+
+def read_tournaments_many(paths: list[Path]) -> tuple[list[Tournament], str]:
+    """Every tournament in ``paths``. The same tournament in two files is one record."""
+    merged: dict[str, Tournament] = {}
+    order: list[str] = []
+    sources: set[str] = set()
+    for path in paths:
+        if not path.is_file():
+            continue
+        connection = duckdb.connect(str(path), read_only=True)
+        try:
+            for (source,) in connection.execute("select distinct source from tournaments").fetchall():
+                if source:
+                    sources.add(source)
+        finally:
+            connection.close()
+        for tournament in read_tournaments(path)[0]:
+            current = merged.get(tournament.tid)
+            if current is None:
+                merged[tournament.tid] = tournament
+                order.append(tournament.tid)
+            else:
+                merged[tournament.tid] = _merge_tournament(current, tournament)
+    return [merged[tid] for tid in order], tournament_credit(sources)
+
+
 def read_tournaments(path: Path) -> tuple[list[Tournament], str]:
     """The tournaments in ``path`` and the credit line for the sources they came from."""
     if not path.is_file():

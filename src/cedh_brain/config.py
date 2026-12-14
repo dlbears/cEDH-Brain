@@ -49,6 +49,22 @@ def tournament_db_path() -> Path:
     return PROJECT_ROOT / "tournaments.duckdb"
 
 
+def tournament_bundle(path: Path | None = None) -> list[Path]:
+    """The main database plus each day file beside it.
+
+    A path that is not the main ``tournaments.duckdb`` is returned alone, so a test file and a single
+    day file stay one database.
+    """
+    main = tournament_db_path() if path is None else Path(path)
+    if main.name != "tournaments.duckdb":
+        return [main]
+    folder = main.parent / "tournament-days"
+    if not folder.is_dir():
+        return [main]
+    extra = sorted(file for file in folder.glob("*.duckdb") if file.is_file())
+    return [main, *extra]
+
+
 def _uses_project_data(root: Path | None) -> bool:
     """True when the caller left the data folder on the project default, so the committed database applies."""
     if os.environ.get("CEDH_BRAIN_DATA"):

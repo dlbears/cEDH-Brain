@@ -11,10 +11,10 @@ import sys
 import time
 from pathlib import Path
 
-from cedh_brain.config import tournament_db_path
+from cedh_brain.config import tournament_bundle, tournament_db_path
 from cedh_brain.fetch import USER_AGENT
 from cedh_brain.snapshot import Snapshot, is_complete
-from cedh_brain.tournaments.archive import Database
+from cedh_brain.tournaments.archive import ArchiveIndex, Database
 from cedh_brain.tournaments.parse import index_page_url
 from cedh_brain.tournaments.scrape import (
     GRAPHQL_URL,
@@ -24,6 +24,7 @@ from cedh_brain.tournaments.scrape import (
     ScrapeStats,
     note_topdeck,
     scrape,
+    scrape_days,
 )
 from cedh_brain.windows import positive_int
 
@@ -133,6 +134,11 @@ def _parser() -> argparse.ArgumentParser:
         default=90_000_000,
         help="stop before fetching another page once the database is at least this many bytes; useful under GitHub's 100 MB limit",
     )
+    parser.add_argument(
+        "--by-day",
+        action="store_true",
+        help="write the remaining tournaments into tournament-days, one day per file, and leave the main database unchanged",
+    )
     return parser
 
 
@@ -162,12 +168,48 @@ def _report(path: Path, counts: dict[str, int], size: int, blocks: list[tuple[st
             print(f"span {span[0]} to {span[1]}")
 
 
+def _main_days(args, path: Path) -> int:
+    """EDHTop16 only. Pages already in any tournament file are not requested, and TopDeck is not contacted."""
+    archive = ArchiveIndex()
+    for file in tournament_bundle(path):
+        archive.add_file(file)
+    browser = _Browser()
+    stats = ScrapeStats(failures=[])
+    try:
+
+        def wait() -> None:
+            time.sleep(args.delay)
+
+        stats = scrape_days(
+            path,
+            path.parent / "tournament-days",
+            browser,
+            wait,
+            archive,
+            max_bytes=args.max_bytes,
+            progress=lambda message: print(message, flush=True),
+        )
+    finally:
+        browser.close()
+    print(f"fetched {stats.fetched} pages; served {stats.from_archive} from the archive")
+    for failure in stats.failures or ():
+        print(f"failed {failure}")
+    if stats.blocked is not None:
+        print(f"EDHTop16 stopped: {stats.blocked.note} {stats.blocked.url}")
+        return 1
+    if stats.stopped_for_failures:
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.delay < 0:
         print("delay must be zero or more", file=sys.stderr)
         return 2
     path = args.database if args.database is not None else tournament_db_path()
+    if args.by_day:
+        return _main_days(args, path)
     database = Database(path)
     browser = _Browser()
     stats = ScrapeStats()

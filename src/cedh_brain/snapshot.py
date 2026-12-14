@@ -233,9 +233,14 @@ class Snapshot:
 
     def _read(self) -> list[Tournament]:
         if self.path.suffix == ".duckdb":
-            from cedh_brain.tournaments.load import read_tournaments
+            from cedh_brain.config import tournament_bundle
+            from cedh_brain.tournaments.load import read_tournaments, read_tournaments_many
 
-            tournaments, self.credit = read_tournaments(self.path)
+            paths = tournament_bundle(self.path)
+            if len(paths) == 1:
+                tournaments, self.credit = read_tournaments(paths[0])
+            else:
+                tournaments, self.credit = read_tournaments_many(paths)
             return tournaments
         if not self.path.exists():
             return []

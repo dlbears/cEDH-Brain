@@ -57,7 +57,7 @@ Notes:
 |---|---|---|
 | Start the local page | `scripts/serve.py [--snapshot PATH] [--port N] [--since-days N]` | Long-running: start it only when the owner asks, and say the URL it prints. Binds 127.0.0.1. |
 | Download tournament data | `scripts/topdeck_fetch.py [--days N] [--window-days N] [--out PATH]` | Rate-limited, needs the owner's key. Ask the owner before running it. Never print the key. |
-| Scrape TopDeck and EDHTop16 into the tournament database | `scripts/scrape_tournaments.py [--database PATH] [--delay SECONDS] [--max-bytes N]` | One page at a time. A page already in the database is not fetched again. Does not call cedh.io or the TopDeck API. Ask the owner before running it. |
+| Scrape TopDeck and EDHTop16 into the tournament database | `scripts/scrape_tournaments.py [--database PATH] [--delay SECONDS] [--max-bytes N] [--by-day]` | One page at a time. A page already in the database is not fetched again. `--by-day` writes the remaining days into `tournament-days/` and does not request TopDeck. Does not call cedh.io or the TopDeck API. Ask the owner before running it. |
 | Saved primer for a deck | `scripts/primer.py DECK [window flags] [--refresh-combos] [--narrative PATH]` or `scripts/primer.py --deck-id ID [--version N] [...]` | Calculated sections regenerate on each run; narrative sections are shown marked STALE when the deck changed (a saved deck names the version). See `agents.md`. |
 | Write a narrative section of a primer | `scripts/primer.py DECK --narrative PATH --set-section TITLE --text-file PATH\|-` (also with `--deck-id ID`) | The builder agent's only write. Stamps the section with the deck's fingerprint and, for a saved deck, the version. |
 
