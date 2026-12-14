@@ -260,6 +260,21 @@ def _standings(crawl: _Crawl) -> None:
         crawl.note(f"tournament {tid}")
 
 
+def topdeck_urls_to_fetch(
+    urls: list[str],
+    paths: list[Path],
+    days: dict[str, str] | None = None,
+) -> tuple[list[str], int]:
+    """Drop TopDeck URLs whose tournament or decklist is already stored from EDHTop16.
+
+    The count is how many of ``urls`` were skipped for that reason. Call this before
+    opening a TopDeck database, while the EDHTop16 files are closed.
+    """
+    from cedh_brain.tournaments.coverage import load_edh_coverage, select_topdeck_fetches
+
+    return select_topdeck_fetches(urls, load_edh_coverage(paths), days)
+
+
 def note_topdeck(database: Database, client: PageClient, wait) -> ScrapeStats:
     """Archive the public results page, then one bracket page. A block ends the TopDeck crawl."""
     crawl = _Crawl(database, client, wait, max_bytes=None, progress=None)

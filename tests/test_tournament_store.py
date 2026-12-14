@@ -8,7 +8,8 @@ from cedh_brain import config
 from cedh_brain.snapshot import Snapshot, is_complete
 from cedh_brain.tournaments.archive import ArchiveIndex, Database
 from cedh_brain.tournaments.parse import index_page_url, parse_index_page, parse_tournament_page, tournament_page_url
-from cedh_brain.tournaments.scrape import Blocked, FetchFailed, challenge_note, scrape, scrape_days
+from cedh_brain.tournaments.coverage import load_edh_coverage
+from cedh_brain.tournaments.scrape import Blocked, FetchFailed, challenge_note, scrape, scrape_days, topdeck_urls_to_fetch
 
 INDEX = """
 <html><script>{"tournaments":{"edges":[{"node":{"TID":"cup","name":"Cup","size":2,
@@ -228,6 +229,93 @@ def test_a_day_before_since_is_not_fetched(tmp_path):
     assert stats.fetched == 1
     names = sorted(path.name for path in (tmp_path / "tournament-days").glob("*.duckdb"))
     assert names == ["2025-12-13.duckdb"]
+
+
+def _event(database: Database, tid: str, name: str, started_at: int, player_id: str, decklist: str | None) -> None:
+    database.save_tournament(
+        tid,
+        source="edhtop16",
+        name=name,
+        started_at=started_at,
+        standings=[
+            {
+                "player_id": player_id,
+                "player": "Ada",
+                "standing": 1,
+                "wins": 1,
+                "draws": 0,
+                "losses": 0,
+                "commanders": ("Kinnan, Bonder Prodigy",),
+                "decklist_url": decklist,
+            }
+        ],
+    )
+
+
+def test_a_topdeck_url_already_stored_by_edhtop16_is_not_fetched(tmp_path):
+    from datetime import datetime, timezone
+
+    started = int(datetime(2026, 12, 6, 1, tzinfo=timezone.utc).timestamp())
+    other = int(datetime(2026, 12, 12, 18, tzinfo=timezone.utc).timestamp())
+    database = Database(tmp_path / "tournaments.duckdb")
+    deck = "https://edhtop16.com/tournament/cheba-hut-cedh-league-week-6/decklist/wo2QYvrDXuPlx0C2NnA74VXhW3v2"
+    bare = "https://edhtop16.com/tournament/cheba-hut-cedh-league-week-6/decklist/not-stored"
+    database.save_tournament(
+        "cheba-hut-cedh-league-week-6",
+        source="edhtop16",
+        name="Cheba Hut cEDH League Week 6",
+        started_at=started,
+        standings=[
+            {
+                "player_id": "p1",
+                "player": "Ada",
+                "standing": 1,
+                "wins": 1,
+                "draws": 0,
+                "losses": 0,
+                "commanders": ("Kinnan, Bonder Prodigy",),
+                "decklist_url": deck,
+            },
+            {
+                "player_id": "p2",
+                "player": "Bea",
+                "standing": 2,
+                "wins": 0,
+                "draws": 0,
+                "losses": 1,
+                "commanders": (),
+                "decklist_url": bare,
+            },
+        ],
+    )
+    database.save_cards("cheba-hut-cedh-league-week-6", "p1", [("Sol Ring", None, 99)])
+    _event(database, "alpha", "Friday Night", started, "p3", None)
+    _event(database, "beta", "Friday Night", other, "p4", None)
+    database.put_page(deck, source="edhtop16", status=200, body=b"<html></html>")
+    database.close()
+
+    bracket = "https://topdeck.gg/bracket/cheba-hut-cedh-league-week-6"
+    deck_url = "https://topdeck.gg/deck/cheba-hut-cedh-league-week-6/wo2QYvrDXuPlx0C2NnA74VXhW3v2"
+    missing = "https://topdeck.gg/deck/cheba-hut-cedh-league-week-6/not-stored"
+    named = "https://topdeck.gg/bracket/friday-night"
+    fresh = "https://topdeck.gg/bracket/someone-elses-event"
+    urls = [bracket, deck_url, missing, named, fresh, "https://topdeck.gg/results/magic-the-gathering"]
+    kept, skipped = topdeck_urls_to_fetch(
+        urls,
+        [tmp_path / "tournaments.duckdb"],
+        days={bracket: "2026-12-05", named: "2026-12-05"},
+    )
+    assert kept == [missing, fresh, "https://topdeck.gg/results/magic-the-gathering"]
+    assert skipped == 3
+    disagree, skipped_disagree = topdeck_urls_to_fetch(
+        [bracket, deck_url],
+        [tmp_path / "tournaments.duckdb"],
+        days={bracket: "2026-12-01", deck_url: "2026-12-01"},
+    )
+    assert disagree == [bracket, deck_url] and skipped_disagree == 0
+    coverage = load_edh_coverage([tmp_path / "tournaments.duckdb"])
+    assert ("cheba-hut-cedh-league-week-6", "wo2QYvrDXuPlx0C2NnA74VXhW3v2") in coverage.decks
+    assert ("cheba-hut-cedh-league-week-6", "not-stored") not in coverage.decks
 
 
 def test_a_missing_list_is_refused():

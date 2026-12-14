@@ -1,6 +1,7 @@
 """Scrape TopDeck and EDHTop16 into the tournament database, one page at a time.
 
-Pages already in the database are not requested again. A block or a challenge stops that site.
+Pages already in the database are not requested again. A TopDeck tournament or decklist
+already stored from EDHTop16 is not requested either. A block or a challenge stops that site.
 """
 
 from __future__ import annotations
