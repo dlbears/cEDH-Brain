@@ -8,6 +8,7 @@ already has, is not requested. A 403, 429, or Cloudflare challenge stops the cra
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import multiprocessing
 import sys
@@ -197,8 +198,19 @@ def _process(keys, grouped, day_dir, archive_paths, delay, stop, lock, nxt, prin
             browser.close()
 
 
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--database", type=Path, default=None, help="the DuckDB file (default: tournaments.duckdb in the project)")
+    parser.add_argument("--workers", type=int, default=64, help="how many day files to write at once")
+    parser.add_argument("--direct-workers", type=int, default=4, help="how many of those workers connect directly; the rest use the proxy")
+    parser.add_argument("--delay", type=float, default=1.0, help="seconds between request starts for the direct workers")
+    parser.add_argument("--proxy-delay", type=float, default=0.06, help="seconds between request starts for the proxied workers")
+    return parser
+
+
 def main(argv: list[str] | None = None) -> int:
-    path = tournament_db_path()
+    args = _parser().parse_args(argv)
+    path = args.database if args.database is not None else tournament_db_path()
     if proxy_from_env() is None:
         print("proxied workers need CEDH_PROXY_SERVER, CEDH_PROXY_USERNAME, and CEDH_PROXY_PASSWORD", file=sys.stderr)
         return 2
@@ -227,11 +239,11 @@ def main(argv: list[str] | None = None) -> int:
     for url in kept:
         grouped.setdefault(day_of[url], []).append(url)
     keys = sorted(grouped, reverse=True)
-    buckets = spread_days(keys, 64)
+    buckets = spread_days(keys, args.workers)
     if not buckets:
         print("fetched 0 pages")
         return 0
-    direct_count = min(4, len(buckets))
+    direct_count = min(args.direct_workers, len(buckets))
     day_dir = path.parent / "tournament-days"
     context = multiprocessing.get_context("fork")
     stop = context.Event()
@@ -250,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
                 subset,
                 str(day_dir),
                 [],
-                0.06 if use_proxy else 1.0,
+                args.proxy_delay if use_proxy else args.delay,
                 stop,
                 proxy_lock if use_proxy else direct_lock,
                 proxy_next if use_proxy else direct_next,

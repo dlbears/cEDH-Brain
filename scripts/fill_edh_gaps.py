@@ -7,6 +7,7 @@ One process writes each day file. A stored page is not requested again.
 
 from __future__ import annotations
 
+import argparse
 import multiprocessing
 import sys
 from pathlib import Path
@@ -113,18 +114,29 @@ def _process(days, pending, day_dir, archive_paths, gap, stop, lock, nxt, print_
         results.put((0, [f"{_redact(error.__class__.__name__)}: {_redact(str(error))}"], True))
 
 
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--database", type=Path, default=None, help="the DuckDB file (default: tournaments.duckdb in the project)")
+    parser.add_argument("--since", default="2025-12-13", help="skip tournaments whose UTC day is before YYYY-MM-DD")
+    parser.add_argument("--until", default="2026-12-13", help="skip tournaments whose UTC day is after YYYY-MM-DD")
+    parser.add_argument("--workers", type=int, default=8, help="how many day files to write at once")
+    parser.add_argument("--delay", type=float, default=0.05, help="seconds between API request starts, shared by the workers")
+    return parser
+
+
 def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
     try:
         token_from_env()
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
-    path = tournament_db_path()
+    path = args.database if args.database is not None else tournament_db_path()
     done = complete_tids(tournament_bundle(path))
     by_day = _pending_by_day(path, done)
-    days = ordered_days(by_day, "2025-12-13")
-    days = [day for day in days if day <= "2026-12-13"]
-    workers = 8
+    days = ordered_days(by_day, args.since)
+    days = [day for day in days if day <= args.until]
+    workers = args.workers
     buckets = spread_days(days, workers)
     if not buckets:
         print("no missing tournaments")
@@ -148,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         subset = {day: by_day[day] for day in bucket}
         process = context.Process(
             target=_process,
-            args=(bucket, subset, str(day_dir), shared, 0.05, stop, lock, nxt, print_lock, results),
+            args=(bucket, subset, str(day_dir), shared, args.delay, stop, lock, nxt, print_lock, results),
         )
         process.start()
         processes.append(process)
