@@ -217,6 +217,122 @@ def test_a_page_already_in_the_main_file_is_not_fetched_for_a_later_day(tmp_path
     assert {tournament.name for tournament in again.tournaments()} == {"Done", "Old"}
 
 
+def test_a_stored_page_stays_and_an_error_response_can_be_replaced(tmp_path):
+    database = Database(tmp_path / "tournaments.duckdb")
+    database.put_page("https://edhtop16.com/tournament/cup", source="edhtop16", status=200, body=b"one")
+    database.put_page("https://edhtop16.com/tournament/cup", source="edhtop16", status=200, body=b"two")
+    database.put_page("https://edhtop16.com/tournament/cup", source="edhtop16", status=504, body=b"no")
+    assert database.get_page("https://edhtop16.com/tournament/cup") == (200, b"one")
+    database.put_page("https://edhtop16.com/tournament/late", source="edhtop16", status=504, body=b"gateway")
+    database.put_page("https://edhtop16.com/tournament/late", source="edhtop16", status=200, body=b"standings")
+    assert database.get_page("https://edhtop16.com/tournament/late") == (200, b"standings")
+    database.close()
+
+
+def test_the_archive_uses_a_stored_page_instead_of_an_error_response(tmp_path):
+    main = Database(tmp_path / "tournaments.duckdb")
+    main.put_page(tournament_page_url("cup"), source="edhtop16", status=504, body=b"gateway")
+    main.close()
+    day = Database(tmp_path / "tournament-days" / "2026-06-13.duckdb")
+    day.put_page(tournament_page_url("cup"), source="edhtop16", status=200, body=b"standings")
+    day.close()
+    index = ArchiveIndex()
+    index.add_file(tmp_path / "tournaments.duckdb")
+    index.add_file(tmp_path / "tournament-days" / "2026-06-13.duckdb")
+    assert index.get(tournament_page_url("cup")) == (200, b"standings")
+
+
+def test_a_stored_504_is_fetched_and_the_next_tournament_is_not_skipped(tmp_path):
+    from datetime import datetime, timezone
+
+    started = int(datetime(2026, 6, 13, 18, tzinfo=timezone.utc).timestamp())
+    main = Database(tmp_path / "tournaments.duckdb")
+    main.upsert_catalog(
+        [
+            ("bad", "Bad", started, 1, None),
+            ("next", "Next", started - 60, 1, None),
+        ]
+    )
+    main.put_page(tournament_page_url("bad"), source="edhtop16", status=504, body=b"gateway timeout")
+    main.close()
+    ada = "https://edhtop16.com/tournament/cup/decklist/ada"
+    bea = "https://edhtop16.com/tournament/cup/decklist/bea"
+    client = FakeClient(
+        {
+            tournament_page_url("bad"): (200, TOURNAMENT.encode()),
+            tournament_page_url("next"): (200, TOURNAMENT.encode()),
+            ada: (200, decklist().encode()),
+            bea: (200, decklist().encode()),
+        }
+    )
+    archive = ArchiveIndex()
+    archive.add_file(tmp_path / "tournaments.duckdb")
+    stats = scrape_days(tmp_path / "tournaments.duckdb", tmp_path / "tournament-days", client, lambda: None, archive)
+    assert stats.stopped_for_failures is False
+    assert tournament_page_url("bad") in client.calls
+    assert client.calls.index(tournament_page_url("next")) > client.calls.index(tournament_page_url("bad"))
+    day = Database(next(iter((tmp_path / "tournament-days").glob("*.duckdb"))))
+    assert day.has_tournament("bad") and day.has_tournament("next")
+    assert day.get_page(tournament_page_url("bad"))[0] == 200
+    day.close()
+
+
+def test_a_live_504_skips_that_tournament_and_fetches_the_next(tmp_path):
+    from datetime import datetime, timezone
+
+    started = int(datetime(2026, 6, 20, 18, tzinfo=timezone.utc).timestamp())
+    main = Database(tmp_path / "tournaments.duckdb")
+    main.upsert_catalog(
+        [
+            ("bad", "Bad", started, 1, None),
+            ("next", "Next", started - 60, 1, None),
+        ]
+    )
+    main.close()
+    ada = "https://edhtop16.com/tournament/cup/decklist/ada"
+    bea = "https://edhtop16.com/tournament/cup/decklist/bea"
+    client = FakeClient(
+        {
+            tournament_page_url("bad"): (504, b"gateway timeout"),
+            tournament_page_url("next"): (200, TOURNAMENT.encode()),
+            ada: (200, decklist().encode()),
+            bea: (200, decklist().encode()),
+        }
+    )
+    stats = scrape_days(
+        tmp_path / "tournaments.duckdb",
+        tmp_path / "tournament-days",
+        client,
+        lambda: None,
+        ArchiveIndex(),
+    )
+    assert stats.stopped_for_failures is False
+    assert any(failure.startswith("HTTP 504 ") for failure in stats.failures or [])
+    assert tournament_page_url("next") in client.calls
+    day = Database(next(iter((tmp_path / "tournament-days").glob("*.duckdb"))))
+    assert day.has_tournament("bad") is False
+    assert day.has_tournament("next") is True
+    assert day.get_page(tournament_page_url("bad")) is None
+    day.close()
+
+
+def test_a_stored_block_is_not_requested_again(tmp_path):
+    from datetime import datetime, timezone
+
+    started = int(datetime(2026, 6, 20, 18, tzinfo=timezone.utc).timestamp())
+    main = Database(tmp_path / "tournaments.duckdb")
+    main.upsert_catalog([("bad", "Bad", started, 1, None)])
+    main.put_page(tournament_page_url("bad"), source="edhtop16", status=403, body=b"Attention Required")
+    main.close()
+    client = FakeClient({tournament_page_url("bad"): (200, TOURNAMENT.encode())})
+    archive = ArchiveIndex()
+    archive.add_file(tmp_path / "tournaments.duckdb")
+    stats = scrape_days(tmp_path / "tournaments.duckdb", tmp_path / "tournament-days", client, lambda: None, archive)
+    assert client.calls == []
+    assert isinstance(stats.blocked, Blocked)
+    assert stats.blocked.status == 403
+
+
 def test_a_day_before_since_is_not_fetched(tmp_path):
     from datetime import datetime, timezone
 

@@ -125,22 +125,55 @@ class _Crawl:
             self._since_checkpoint = 0
         return self.database.file_size() >= self.max_bytes
 
+    def _elsewhere(self, logical_url: str) -> tuple[int, bytes] | None:
+        """A copy in another file. The file being written is already visible through ``get_page``."""
+        if self.archive is None or self.archive.location(logical_url) in (None, self.database.path):
+            return None
+        return self.archive.get(logical_url)
+
     def obtain(self, logical_url: str, source: str, post: dict | None = None) -> tuple[int, bytes]:
-        saved = self.database.get_page(logical_url)
-        if saved is None and self.archive is not None:
-            saved = self.archive.get(logical_url)
-        if saved is not None:
+        """A stored 200 is not requested again. An error response is not the page, so it is fetched."""
+        found: list[tuple[int, bytes]] = []
+        local = self.database.get_page(logical_url)
+        if local is not None and local[0] == 200 and challenge_note(local[0], local[1]) is None:
             self.stats.from_archive += 1
-            status, body = saved
+            return local
+        if local is not None:
+            found.append(local)
+        archived = self._elsewhere(logical_url)
+        if archived is not None:
+            found.append(archived)
+        for status, body in found:
+            if status == 200 and challenge_note(status, body) is None:
+                self.stats.from_archive += 1
+                return status, body
+        for status, body in found:
             note = challenge_note(status, body)
             if note is not None:
                 raise Blocked(logical_url, status, note)
-            return status, body
         if self._over_budget():
             self.stats.stopped_for_size = True
             raise _SizeLimit
         self.wait()
         status, body, content_type = self.client.fetch(logical_url, post)
+        self.stats.fetched += 1
+        self._since_checkpoint += 1
+        note = challenge_note(status, body)
+        if note is not None:
+            self.database.put_page(
+                logical_url,
+                source=source,
+                status=status,
+                body=body,
+                fetched_url=GRAPHQL_URL if post is not None else logical_url,
+                content_type=content_type,
+            )
+            if self.archive is not None:
+                self.archive.remember(logical_url, self.database.path, status=status)
+            self.database.put_block(logical_url, status, note)
+            raise Blocked(logical_url, status, note)
+        if status != 200:
+            raise FetchFailed(logical_url, f"HTTP {status}")
         self.database.put_page(
             logical_url,
             source=source,
@@ -149,14 +182,8 @@ class _Crawl:
             fetched_url=GRAPHQL_URL if post is not None else logical_url,
             content_type=content_type,
         )
-        self.stats.fetched += 1
-        self._since_checkpoint += 1
         if self.archive is not None:
-            self.archive.remember(logical_url, self.database.path)
-        note = challenge_note(status, body)
-        if note is not None:
-            self.database.put_block(logical_url, status, note)
-            raise Blocked(logical_url, status, note)
+            self.archive.remember(logical_url, self.database.path, status=status)
         return status, body
 
     def text(self, logical_url: str, source: str, post: dict | None = None) -> str:
@@ -267,12 +294,17 @@ def _cards(html: str, url: str) -> list[tuple[str, str | None, int]] | None:
 
 
 def _one_tournament(crawl: _Crawl, tid: str, name: str, started_at: int | None) -> None:
+    url = tournament_page_url(tid)
     try:
-        html = crawl.text(tournament_page_url(tid), SOURCE)
+        html = crawl.text(url, SOURCE)
     except FetchFailed as failed:
         crawl.fail(failed)
         return
-    entries = parse_tournament_page(html)
+    try:
+        entries = parse_tournament_page(html)
+    except ValueError:
+        crawl.fail(FetchFailed(url, "no standings"))
+        return
     if not crawl.database.has_tournament(tid):
         crawl.database.save_tournament(
             tid,
