@@ -87,6 +87,7 @@ class ArchiveIndex:
 
     def __init__(self) -> None:
         self._where: dict[str, Path] = {}
+        self._status: dict[str, int] = {}
 
     def add_file(self, path: Path) -> None:
         file = Path(path)
@@ -94,13 +95,25 @@ class ArchiveIndex:
             return
         connection = duckdb.connect(str(file), read_only=True)
         try:
-            for (url,) in connection.execute("select url from pages").fetchall():
-                self._where.setdefault(url, file)
+            rows = connection.execute("select url, status from pages").fetchall()
         finally:
             connection.close()
+        for url, status in rows:
+            self._keep(url, int(status), file)
+
+    def _keep(self, url: str, status: int, file: Path) -> None:
+        """Remember where a page lives. A real page replaces an error response; a 200 is not replaced."""
+        current = self._status.get(url)
+        if current is None or (current != 200 and status == 200):
+            self._status[url] = status
+            self._where[url] = file
 
     def __contains__(self, url: str) -> bool:
         return url in self._where
+
+    def location(self, url: str) -> Path | None:
+        """The file that holds this page, if one was indexed."""
+        return self._where.get(url)
 
     def get(self, url: str) -> tuple[int, bytes] | None:
         file = self._where.get(url)
@@ -115,9 +128,9 @@ class ArchiveIndex:
             return None
         return int(row[0]), gzip.decompress(row[1])
 
-    def remember(self, url: str, path: Path) -> None:
-        """A page just stored in ``path``. Later days must not request it."""
-        self._where.setdefault(url, Path(path))
+    def remember(self, url: str, path: Path, *, status: int = 200) -> None:
+        """A page just stored in ``path``. Later days must not request a stored 200."""
+        self._keep(url, status, Path(path))
 
 
 class Database:
@@ -167,7 +180,14 @@ class Database:
             """
             insert into pages (url, fetched_url, source, fetched_at, status, content_type, body)
             values (?, ?, ?, ?, ?, ?, ?)
-            on conflict (url) do nothing
+            on conflict (url) do update set
+                fetched_url = excluded.fetched_url,
+                source = excluded.source,
+                fetched_at = excluded.fetched_at,
+                status = excluded.status,
+                content_type = excluded.content_type,
+                body = excluded.body
+            where pages.status <> 200 and excluded.status = 200
             """,
             [url, fetched_url or url, source, _now(), status, content_type, gzip.compress(body, compresslevel=6)],
         )
