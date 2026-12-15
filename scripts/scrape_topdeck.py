@@ -8,13 +8,10 @@ already has, is not requested. A 403, 429, or Cloudflare challenge stops the cra
 
 from __future__ import annotations
 
+import importlib.util
 import multiprocessing
 import sys
 from pathlib import Path
-
-_ROOT = Path(__file__).resolve().parents[1]
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
 
 import duckdb
 
@@ -38,7 +35,29 @@ from cedh_brain.tournaments.topdeck_window import (
     sitemap_month,
     window_sitemaps,
 )
-from scripts.scrape_tournaments import _Browser, _redact
+
+
+def _browser_cls():
+    """The headless browser lives in the sibling scrape script."""
+    path = Path(__file__).resolve().parent / "scrape_tournaments.py"
+    loaded = sys.modules.get("scrape_tournaments")
+    if loaded is not None and getattr(loaded, "__file__", None) == str(path):
+        return loaded._Browser
+    spec = importlib.util.spec_from_file_location("scrape_tournaments", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["scrape_tournaments"] = module
+    spec.loader.exec_module(module)
+    return module._Browser
+
+
+def _redact(text: str) -> str:
+    import os
+
+    for name in ("CEDH_PROXY_PASSWORD", "CEDH_PROXY_USERNAME", "EDHTOP16_API_TOKEN"):
+        secret = os.environ.get(name, "")
+        if secret:
+            text = text.replace(secret, "***")
+    return text
 
 
 def _catalog_days(path: Path) -> dict[str, str]:
@@ -126,7 +145,7 @@ def _process(keys, grouped, day_dir, archive_paths, delay, stop, lock, nxt, prin
                 archive.add_file(Path(file))
             except Exception:
                 continue
-        browser = _Browser(proxy_from_env() if use_proxy else None)
+        browser = _browser_cls()(proxy_from_env() if use_proxy else None)
 
         def wait() -> None:
             if stop.is_set():
@@ -183,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     if proxy_from_env() is None:
         print("proxied workers need CEDH_PROXY_SERVER, CEDH_PROXY_USERNAME, and CEDH_PROXY_PASSWORD", file=sys.stderr)
         return 2
-    browser = _Browser(proxy_from_env())
+    browser = _browser_cls()(proxy_from_env())
     try:
         # Sitemaps live in the main file. Day files are owned by the EDH writer.
         found = _collect(browser, [path])
