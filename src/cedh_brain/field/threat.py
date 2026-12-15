@@ -84,10 +84,11 @@ class ThreatReport:
     since_days: int | None
     min_players: int | None
     top: int | None
+    source_credit: str = TOP_DECK_CREDIT
 
     @property
     def credits(self) -> tuple[str, ...]:
-        return (TOP_DECK_CREDIT,)
+        return (self.source_credit,)
 
     def sections(self) -> list[tuple[str, str, list[str]]]:
         sections = [("Filter", "exact", self._filter_lines())]
@@ -209,6 +210,7 @@ def threat_analysis(
         since_days=since_days,
         min_players=min_players,
         top=top,
+        source_credit=snapshot.credit,
     )
 
 

@@ -2,11 +2,23 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Iterable
 
 TOP_DECK_CREDIT = "Data provided by TopDeck.gg"
+EDH_TOP_16_CREDIT = "Data provided by EDHTop16"
 COMBO_CREDIT = "Combos from Commander Spellbook"
 CARD_CREDIT = "Card data from Scryfall"
 WORDING = "associated with, not caused by"
+
+
+def tournament_credit(sources: Iterable[str]) -> str:
+    """The credit line for the sites a tournament file was scraped from."""
+    found = set(sources)
+    if found == {"edhtop16"}:
+        return EDH_TOP_16_CREDIT
+    if "edhtop16" in found and "topdeck" in found:
+        return "Data provided by TopDeck.gg and EDHTop16"
+    return TOP_DECK_CREDIT
 
 
 def day_text(seconds: int | None) -> str | None:

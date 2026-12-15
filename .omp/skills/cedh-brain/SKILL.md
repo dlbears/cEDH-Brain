@@ -1,8 +1,8 @@
 ---
 name: cedh-brain
 description: >
-  Answers competitive Commander (cEDH) questions for the owner's local cedh brain project in
-  /Users/xem/Coding/REA-Project/cEDH. Use for any question about a Commander deck or commander: loading and analysing
+  Answers competitive Commander (cEDH) questions for the owner's local cedh brain project, the checkout that holds
+  this skill. Use for any question about a Commander deck or commander: loading and analysing
   a deck from a Moxfield, Archidekt or EDHTop16 link or pasted text; deck statistics, mana, hands and combos; card
   ratings, insights and tournament performance against the field; comparing two decks of one commander; package
   questions ("is this card worth playing in X", what decks with a card do); pod threat analysis; building and tuning
@@ -16,8 +16,10 @@ A local tool for one owner's competitive Commander decks. Its scripts read a sav
 saved Scryfall card data and Commander Spellbook combo data, and print labelled numbers. This skill runs those
 scripts and answers from their output.
 
-Project folder: `/Users/xem/Coding/REA-Project/cEDH`. Run every script from there with `.venv/bin/python scripts/<name>.py`
-(or `uv run python scripts/<name>.py`). Runtime data lives in `data/` (not committed).
+Project folder: the root of the checkout that holds this `.omp/` folder. From anywhere inside the checkout,
+`git rev-parse --show-toplevel` prints it. Run every script from there with `.venv/bin/python scripts/<name>.py`
+(or `uv run python scripts/<name>.py`). Runtime data lives in `data/` (not committed), or in the folder the
+`CEDH_BRAIN_DATA` environment variable names.
 
 ## Ground rules
 

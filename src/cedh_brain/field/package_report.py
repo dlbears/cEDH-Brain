@@ -148,10 +148,11 @@ class PackageReport:
     trend: PackageTrend
     best: tuple[BestResult, ...]
     elsewhere: Elsewhere
+    source_credit: str = TOP_DECK_CREDIT
 
     @property
     def credits(self) -> tuple[str, ...]:
-        return (TOP_DECK_CREDIT,)
+        return (self.source_credit,)
 
     def sections(self) -> list[tuple[str, str, list[str]]]:
         return [
@@ -272,6 +273,7 @@ def package_report(
         trend=package_trend(field, include, exclude),
         best=best_results(field, include, exclude),
         elsewhere=package_elsewhere(snapshot, include, exclude, since_days, min_players, names),
+        source_credit=snapshot.credit,
     )
 
 

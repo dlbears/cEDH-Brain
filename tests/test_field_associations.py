@@ -334,7 +334,7 @@ def test_real_sample_plumbing(sample_field):
         if len(members) >= 20 and len(deck_cards) - len(members) >= 20 and support >= 20:
             expected += 1
     started = time.perf_counter()
-    pairs = card_pairs(sample_field)
+    card_pairs(sample_field)
     found = combo_associations(sample_field, report)
     groups = builds(sample_field)
     assert time.perf_counter() - started < 60.0  # all three together, on the real 289-deck sample

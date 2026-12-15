@@ -1,5 +1,12 @@
 # cEDH brain, plan 2: tournament data and field statistics Implementation Plan
 
+> **Status note (2026-12-13).** This file is a record of how the project was built and is kept as written.
+> Since then: the repository is on GitHub and its main branch is `main` (called `master` here);
+> `scripts/topdeck_check.py` was replaced in plan 2 by `scripts/topdeck_fetch.py` and `scripts/topdeck_compare.py`;
+> paths under `/Users/xem/` are the first author's machine (the project folder is wherever the repository is
+> checked out); and the quality tools are installed by `scripts/setup_tools.py` with
+> `tree-sitter-language-pack==1.5.0`. Current setup instructions are in `README.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Save one year of competitive Commander tournament records from TopDeck.gg in a compact local snapshot, and calculate entries, play rate, win rate and conversion for each commander and card.
@@ -10,7 +17,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-09-cedh-brain-design.md` (build-order steps 3 and 6). Changes made during plan 1: `docs/superpowers/plans/2026-12-09-cedh-brain-plan-1-deltas.md`.
 
-Manual commands from plan 2 onward start in the project folder on `master`: `cd /Users/xem/Coding/REA-Project/cEDH`.
+Manual commands from plan 2 onward start in the project folder (the checkout root) on the main branch, which was `master` when this plan was written and is `main` now.
 
 ## Measured facts this plan is built on (2026-12-09, live, format `EDH`)
 

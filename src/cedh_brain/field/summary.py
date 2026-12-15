@@ -110,7 +110,6 @@ def summarize(field: CommanderField) -> FieldSummary:
 
 from typing import Iterable  # noqa: E402
 
-from cedh_brain.commanders import commander_names  # noqa: E402
 from cedh_brain.field.field import DEFAULT_WINDOW_DAYS, build_field, windowed  # noqa: E402
 from cedh_brain.field.presentation import day_text, round_value  # noqa: E402
 from cedh_brain.fieldstats import commander_entries, deck_entries  # noqa: E402

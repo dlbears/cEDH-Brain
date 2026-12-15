@@ -23,7 +23,7 @@ from cedh_brain.deckstats.mana import COLORS, ManaAnalysis, mana_analysis
 from cedh_brain.deckstats.tags import COUNTERSPELL, DRAW, LIMITS as TAG_LIMITS, RAMP, REMOVAL, TagSummary, tag_summary
 from cedh_brain.field.field import BASIC_LANDS, CommanderField, build_field
 from cedh_brain.field.insights import percent
-from cedh_brain.field.presentation import CARD_CREDIT, TOP_DECK_CREDIT, WORDING, window_line
+from cedh_brain.field.presentation import CARD_CREDIT, WORDING, window_line
 from cedh_brain.field.rating_report import NO_RATINGS
 from cedh_brain.field.ratings import CardStat, RatingRules, points, rate_deck, rules_text
 from cedh_brain.fetch import fetch as default_fetch
@@ -414,7 +414,7 @@ def compare_decks(
     if first_side.combos is not None or second_side.combos is not None:
         credits.append(COMBO_CREDIT)
     if first_side.field is not None or second_side.field is not None:
-        credits.append(TOP_DECK_CREDIT)
+        credits.append(snapshot.credit)
     return DeckComparison(
         first=first_side,
         second=second_side,

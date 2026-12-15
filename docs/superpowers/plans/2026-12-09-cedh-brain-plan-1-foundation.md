@@ -1,5 +1,12 @@
 # cEDH brain, plan 1: deck foundation Implementation Plan
 
+> **Status note (2026-12-13).** This file is a record of how the project was built and is kept as written.
+> Since then: the repository is on GitHub and its main branch is `main` (called `master` here);
+> `scripts/topdeck_check.py` was replaced in plan 2 by `scripts/topdeck_fetch.py` and `scripts/topdeck_compare.py`;
+> paths under `/Users/xem/` are the first author's machine (the project folder is wherever the repository is
+> checked out); and the quality tools are installed by `scripts/setup_tools.py` with
+> `tree-sitter-language-pack==1.5.0`. Current setup instructions are in `README.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Load a deck from pasted text or a Moxfield or Archidekt link into one deck format, look up its cards, and warn about legality, with the first live check of TopDeck.gg tournament data.

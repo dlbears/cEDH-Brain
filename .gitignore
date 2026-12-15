@@ -4,8 +4,9 @@ __pycache__/
 .venv/
 .tools/
 .metrics/
-uv.lock
 data/
+*.duckdb.wal
 .DS_Store
 docs/recon/reference/
 *.egg-info/
+target/

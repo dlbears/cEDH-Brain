@@ -1,5 +1,12 @@
 # cEDH brain, plan 3: EDHTop16 import, deck statistics and combos
 
+> **Status note (2026-12-13).** This file is a record of how the project was built and is kept as written.
+> Since then: the repository is on GitHub and its main branch is `main` (called `master` here);
+> `scripts/topdeck_check.py` was replaced in plan 2 by `scripts/topdeck_fetch.py` and `scripts/topdeck_compare.py`;
+> paths under `/Users/xem/` are the first author's machine (the project folder is wherever the repository is
+> checked out); and the quality tools are installed by `scripts/setup_tools.py` with
+> `tree-sitter-language-pack==1.5.0`. Current setup instructions are in `README.md`.
+
 > **For agentic workers:** use superpowers:subagent-driven-development. Follow ub-mode (`.omp/skills/ub-mode/SKILL.md`): the failing test comes first, then the smallest change. Steps use checkbox syntax.
 
 **Goal:** load a deck from an EDHTop16 decklist link, then compute deck statistics from the card list (exact), counted statistics with their conditions shown, and combos from Commander Spellbook, for any deck the owner imports or builds. Spec sections 5, 6, 7 (deck parts), 8 (combo part), build order steps 4 and 5.

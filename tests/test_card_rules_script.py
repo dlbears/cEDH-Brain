@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -67,6 +66,7 @@ def test_a_missing_rules_copy_is_said_with_its_path(data, monkeypatch, capsys):
     code, out, _ = run(monkeypatch, capsys, ["--rule", "704.5k", "--rules", str(missing)], _responses())
     assert code == 0
     assert f"no saved copy of the Comprehensive Rules at {missing}" in out
+    assert "download the TXT version from magic.wizards.com/en/rules and save it there" in out
 
 
 def test_no_card_and_no_rule_is_a_usage_error(data, monkeypatch, capsys):

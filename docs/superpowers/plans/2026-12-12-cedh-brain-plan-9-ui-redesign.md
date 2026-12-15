@@ -1,5 +1,12 @@
 # cedh brain, plan 9: the redesigned responsive workspace page
 
+> **Status note (2026-12-13).** This file is a record of how the project was built and is kept as written.
+> Since then: the repository is on GitHub and its main branch is `main` (called `master` here);
+> `scripts/topdeck_check.py` was replaced in plan 2 by `scripts/topdeck_fetch.py` and `scripts/topdeck_compare.py`;
+> paths under `/Users/xem/` are the first author's machine (the project folder is wherever the repository is
+> checked out); and the quality tools are installed by `scripts/setup_tools.py` with
+> `tree-sitter-language-pack==1.5.0`. Current setup instructions are in `README.md`.
+
 > For the implementing agent: test-first (ub-mode) for every behaviour change. The page shows only numbers the
 > library computed; the redesign changes presentation and interaction, never a statistic, its label, or its sample size.
 

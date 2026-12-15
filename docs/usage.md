@@ -1,15 +1,21 @@
 # Using cedh brain
 
 A local page for competitive Commander (cEDH) deck statistics. It works for any commander, solo or a partner pair.
-Everything is computed on this computer from the saved TopDeck.gg tournament snapshot; the only sites it ever asks are
-Scryfall (card data) and Commander Spellbook (combos), through a cache and at a polite pace.
+Everything is computed on this computer from the tournament database (`tournaments.duckdb`) or, when the data folder
+has one, from `topdeck/snapshot.jsonl.gz`. The only sites the page itself asks are Scryfall (card data) and Commander
+Spellbook (combos), through a cache and at a polite pace.
 
 ## Start
 
+Install first (`README.md`, "Install"). With `tournaments.duckdb` in the checkout, start the page:
+
 ```
-uv run scripts/topdeck_fetch.py          # once, and now and then: saves the tournament snapshot
 uv run scripts/serve.py                   # prints http://127.0.0.1:8765 and the data credits
 ```
+
+A `topdeck/snapshot.jsonl.gz` in the data folder is used instead of that database. `README.md`, "Tournament data",
+says how to download one with a TopDeck.gg API key, and how to try the page on a small sample snapshot. Without
+either file the server stops and says what is missing.
 
 Open the address in a browser. The server listens on 127.0.0.1 only, so nothing else on the network can reach it.
 
@@ -22,11 +28,12 @@ All under the data folder (`data/`, or `CEDH_BRAIN_DATA`):
 
 | Folder | Holds |
 | --- | --- |
-| `topdeck/snapshot.jsonl.gz` | the saved tournaments (read only by the page) |
+| `topdeck/snapshot.jsonl.gz` | the saved tournaments, when this file is present; otherwise the page reads `tournaments.duckdb` |
 | `cards/` | Scryfall answers, one file per card |
 | `combos/` | Commander Spellbook answers, one file per request |
 | `decks/<id>/` | your saved decks: one file per version, never rewritten |
 | `suggestions/<id>/` | pending, applied, dismissed and stale suggestions |
+| `rules/comprehensive-rules.txt` | the Comprehensive Rules text, saved by hand (`README.md`, "Comprehensive Rules") |
 
 Your browser also keeps, for each deck you are editing, the changes you have not saved yet.
 
@@ -100,7 +107,8 @@ The page and the scripts share one library, so they agree: `scripts/deck_ratings
 
 ## Mutation runs with a progress bar
 
-Run mutation tests through the wrapper instead of calling the mutator directly:
+Install the mutator first with `uv run scripts/setup_tools.py` (see `docs/recon/2026-12-11-mutator-tool-setup.md`).
+Then run mutation tests through the wrapper instead of calling the mutator directly:
 
 ```bash
 .venv/bin/python scripts/mutate_progress.py src/cedh_brain/commanders.py --no-coverage --mutate-all

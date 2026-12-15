@@ -4,7 +4,7 @@ import urllib.request
 
 from cedh_brain.page import commander_data, summary_data
 from cedh_brain.server import create_server
-from cedh_brain.snapshot import Snapshot, Standing, Tournament, front_face
+from cedh_brain.snapshot import Snapshot, Standing, Tournament
 
 KINNAN = "Kinnan, Bonder Prodigy"
 

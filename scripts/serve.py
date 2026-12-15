@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from cedh_brain.config import data_dir, snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, data_dir, resolve_snapshot
 from cedh_brain.server import create_server
 from cedh_brain.windows import positive_int
 from cedh_brain.workspace.service import Workspace
@@ -14,7 +14,7 @@ from cedh_brain.workspace.service import Workspace
 def missing_snapshot(path: Path) -> str | None:
     if path.exists():
         return None
-    return f"no snapshot at {path}; run scripts/topdeck_fetch.py first"
+    return NO_SNAPSHOT.format(path=path)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--since-days", type=positive_int, help="only show tournaments from the last N days in the commander lookup")
     args = parser.parse_args(argv)
     folder = args.data if args.data is not None else data_dir()
-    path = Path(args.snapshot) if args.snapshot else snapshot_path(folder)
+    path = resolve_snapshot(args.snapshot, folder)
     message = missing_snapshot(path)
     if message:
         print(message, file=sys.stderr)

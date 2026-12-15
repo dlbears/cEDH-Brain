@@ -5,6 +5,7 @@
 | Data | Where | Recorded with it | Refreshed by |
 |---|---|---|---|
 | Tournament snapshot (TopDeck.gg records) | `data/topdeck/snapshot.jsonl.gz` | its date span, tournaments and players; the field report prints the window it used | `scripts/topdeck_fetch.py` (owner asks first) |
+| Tournament database (scraped TopDeck and EDHTop16 pages, and the standings read from them) | `tournaments.duckdb` plus `tournament-days/*.duckdb` | the same span and counts; the credit line names the sites in the files | `scripts/scrape_tournaments.py --by-day` (owner asks first). Field scripts read every file when the data folder has no snapshot and `CEDH_BRAIN_DATA` is unset |
 | Card data (Scryfall: Oracle text, type, legality, colour identity) | `data/cards/` (one record per name) | `retrieved_at` for each card, printed with card answers | the card store fetches missing cards on first use; `card_rules.py --refresh` for rulings |
 | Scryfall rulings | `data/cards/rulings/` | `retrieved_at`; each ruling's date when Scryfall gives one | `scripts/card_rules.py CARD --refresh` (owner asks first) |
 | Combos (Commander Spellbook) | `data/combos/` | the retrieval time of the combo answer | `--refresh-combos` on any script that uses combos |
@@ -49,11 +50,13 @@ players or none>; card data <retrieved date>; deck <fingerprint or saved version
 
 ## Fetching tournament data (ask first)
 
-`scripts/topdeck_fetch.py --days N [--window-days 45] [--out PATH]` downloads TopDeck.gg records into the snapshot.
+`scripts/topdeck_fetch.py --days N [--window-days N] [--out PATH]` downloads TopDeck.gg records into the snapshot.
 
-- The TopDeck key is in `~/.config/cedh-brain/secrets.env` as `TOPDECK_API_KEY`. Read it only inside the script. Never
+- The TopDeck key is `TOPDECK_API_KEY`: the environment variable if it is set, otherwise a line in
+  `~/.config/cedh-brain/secrets.env`. Read it only inside the script. Never
   print, log or quote it.
-- The API is rate-limited and sparse by design: a 45-day window is the proven ceiling (60 returns HTTP 500).
+- The API is rate-limited and sparse by design. `--window-days` is the days per request: the default is 14, the value
+  the full-year download used; a 45-day window is the proven ceiling (60 returns HTTP 500).
 - Ask the owner before running it, state the days you intend to fetch, and wait for a yes.
 
 ## Discretion

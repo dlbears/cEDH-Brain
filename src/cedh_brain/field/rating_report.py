@@ -17,6 +17,7 @@ from cedh_brain.cards.resolve import resolve_deck
 from cedh_brain.cards.store import CardStore
 from cedh_brain.combos import ComboReport, UnexpectedComboResponse
 from cedh_brain.commanders import commander_label, commander_names
+from cedh_brain.deck import Deck
 from cedh_brain.deckstats.composition import composition
 from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.field.associations import Build, builds, card_pairs, combo_associations, staple_cards
@@ -25,7 +26,7 @@ from cedh_brain.field.deck_combos import DeckCombos, deck_combo_lines, deck_comb
 from cedh_brain.field.field import CommanderField, build_field, normalise_cards
 from cedh_brain.field.insights import Insights, insights, percent
 from cedh_brain.field.pool import field_combos
-from cedh_brain.field.presentation import CARD_CREDIT, COMBO_CREDIT, TOP_DECK_CREDIT, WORDING, day_text, round_value, window_line
+from cedh_brain.field.presentation import CARD_CREDIT, COMBO_CREDIT, WORDING, day_text, round_value, window_line
 from cedh_brain.field.ratings import CardStat, RatingRules, card_stats, points, rate_deck, rules_text
 from cedh_brain.field.safeguards import FamilyResult
 from cedh_brain.importers.load import load_deck
@@ -670,7 +671,7 @@ def rating_report_of(
     resolved = resolve_deck(deck, store)  # every deck name looked up in one call, as plan 3 does
     composed = field_composition(field, composition(resolved), store.get_many) if len(field) >= NO_RATINGS else None
     warnings = tuple(legality_warnings(deck, store))
-    credits = [TOP_DECK_CREDIT]
+    credits = [snapshot.credit]
     if combos is not None or deck_report is not None:
         credits.append(COMBO_CREDIT)
     credits.append(CARD_CREDIT)

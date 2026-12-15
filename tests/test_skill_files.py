@@ -52,6 +52,44 @@ def reference_files() -> list[Path]:
     return [SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md"))]
 
 
+def omp_files() -> list[Path]:
+    return sorted((ROOT / ".omp").rglob("*.md"))
+
+
+# A home folder on some machine (macOS, Linux or a Windows drive); "~/..." is not one.
+MACHINE_PATH = re.compile(r"(?<![\w.~-])/(?:Users|home)/[^/\s`]+|\b[A-Za-z]:\\")
+FOLDER_FINDER = "git rev-parse --show-toplevel"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["in /Users/xem/Coding/REA-Project/cEDH.", "`/home/someone/cEDH-Brain`", "C:\\Users\\someone\\cEDH"],
+)
+def test_a_folder_on_one_machine_is_recognised(text):
+    assert MACHINE_PATH.search(text)
+
+
+@pytest.mark.parametrize("text", ["`~/.config/cedh-brain/secrets.env`", "scripts/serve.py", "the home page", "data/cards/"])
+def test_a_portable_path_is_not_taken_for_a_machine_folder(text):
+    assert not MACHINE_PATH.search(text)
+
+
+def test_the_omp_folder_holds_the_skill_and_agent_files():
+    names = {path.relative_to(ROOT / ".omp").as_posix() for path in omp_files()}
+    assert {"skills/cedh-brain/SKILL.md", "skills/cedh-brain/references/routing.md", "agents/judge.md", "agents/builder.md"} <= names
+
+
+@pytest.mark.parametrize("path", omp_files(), ids=lambda path: path.relative_to(ROOT).as_posix())
+def test_no_omp_file_names_a_folder_on_one_machine(path):
+    found = MACHINE_PATH.findall(path.read_text(encoding="utf-8"))
+    assert found == [], f"{path} names a folder that exists on one machine only: {found}"
+
+
+@pytest.mark.parametrize("path", [SKILL / "SKILL.md", ROUTING, AGENTS / "judge.md", AGENTS / "builder.md"], ids=lambda path: path.name)
+def test_the_skill_and_the_agents_say_how_to_find_the_project_folder(path):
+    assert FOLDER_FINDER in path.read_text(encoding="utf-8")
+
+
 def test_the_skill_frontmatter_names_itself_and_says_when_to_use_it():
     fields = frontmatter(SKILL / "SKILL.md")
     assert fields["name"] == SKILL.name

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from cedh_brain.cli import SourceError, print_report, read_source
 from cedh_brain.commanders import commander_names, commander_set
-from cedh_brain.config import snapshot_path
+from cedh_brain.config import NO_SNAPSHOT, resolve_snapshot
 from cedh_brain.field.field import normalise_cards
 from cedh_brain.field.package_report import package_report
 from cedh_brain.fetch import fetch as default_fetch
@@ -22,7 +22,6 @@ from cedh_brain.snapshot import Snapshot
 from cedh_brain.windows import positive_int
 
 FETCH = default_fetch
-NO_SNAPSHOT = "no snapshot at {path}; run scripts/topdeck_fetch.py first"
 NO_COMMANDER = 'the commander is empty: give a name, or a partner pair as "A / B"'
 NO_FILTER_CARD = "name at least one --include or --exclude card"
 DECK_WITHOUT_CARDS = "the deck has no main-deck non-basic cards"
@@ -85,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
         reason = f"{DECK_WITHOUT_CARDS}: {NO_FILTER_CARD}" if from_deck else NO_FILTER_CARD
         print(reason, file=sys.stderr)
         return 1
-    path = snapshot_path(args.data)
+    path = resolve_snapshot(None, args.data)
     if not path.exists():
         print(NO_SNAPSHOT.format(path=path), file=sys.stderr)
         return 1

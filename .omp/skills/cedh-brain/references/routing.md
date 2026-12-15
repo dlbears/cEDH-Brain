@@ -1,6 +1,7 @@
 # Routing: question to script
 
-Run from `/Users/xem/Coding/REA-Project/cEDH` with `.venv/bin/python scripts/<name>.py`. Every script has `--help`.
+Run from the project folder (the checkout root; `git rev-parse --show-toplevel` prints it) with
+`.venv/bin/python scripts/<name>.py`. Every script has `--help`.
 A deck argument is a deck link (Moxfield, Archidekt, EDHTop16), a path to a text file, or `-` for text on standard
 input. Window flags: `--since-days N` (default 180, counted back from the newest saved tournament) or `--all-time`
 (every saved tournament), and `--min-players N` to keep only tournaments of at least N players.
@@ -56,6 +57,7 @@ Notes:
 |---|---|---|
 | Start the local page | `scripts/serve.py [--snapshot PATH] [--port N] [--since-days N]` | Long-running: start it only when the owner asks, and say the URL it prints. Binds 127.0.0.1. |
 | Download tournament data | `scripts/topdeck_fetch.py [--days N] [--window-days N] [--out PATH]` | Rate-limited, needs the owner's key. Ask the owner before running it. Never print the key. |
+| Scrape TopDeck and EDHTop16 into the tournament database | `scripts/scrape_tournaments.py [--database PATH] [--delay SECONDS] [--max-bytes N] [--by-day] [--since DATE] [--workers N] [--direct-workers N] [--proxy-delay SECONDS]` | `--by-day` writes the remaining days into `tournament-days/` and does not request TopDeck. `--workers` writes several days at once; requests to one host still start at least `--delay` seconds apart, and a day file has one writer. `--direct-workers` keeps that many workers off the proxy; the rest use `CEDH_PROXY_SERVER` and `--proxy-delay`. A page already stored is not fetched again. `--since` skips UTC days before that date. Does not call cedh.io or the TopDeck API. Ask the owner before running it. |
 | Saved primer for a deck | `scripts/primer.py DECK [window flags] [--refresh-combos] [--narrative PATH]` or `scripts/primer.py --deck-id ID [--version N] [...]` | Calculated sections regenerate on each run; narrative sections are shown marked STALE when the deck changed (a saved deck names the version). See `agents.md`. |
 | Write a narrative section of a primer | `scripts/primer.py DECK --narrative PATH --set-section TITLE --text-file PATH\|-` (also with `--deck-id ID`) | The builder agent's only write. Stamps the section with the deck's fingerprint and, for a saved deck, the version. |
 
@@ -66,6 +68,7 @@ Notes:
 
 | Question | Command | Notes |
 |---|---|---|
+| Install the quality-gate tools | `scripts/setup_tools.py [--check] [--tools DIR]` | A developer tool: clones crapper, dryer and mutator into `.tools/` at pinned commits (needs github.com and pypi.org). `--check` only says whether each tool runs. |
 | Watch a mutation gate run | `scripts/mutate_progress.py --mutator <mutator> [mutator flags] <file>...` | A developer tool for the quality gates; nothing a deck answer uses. Exits 0 when every mutant is killed. |
 | Check the statistics by simulation | `scripts/lab_calibrate.py [--quick] [--json] [--profile]` | The calibration lab (plan 6b): a developer tool for checking our own statistics; nothing a deck answer quotes. |
 | Preview the chart drawings in a browser | `scripts/chart_demo.py DECK [--out PATH]` | Writes an HTML file with the chart SVGs; a developer tool, not a chat answer. |
