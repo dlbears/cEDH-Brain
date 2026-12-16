@@ -3,9 +3,11 @@
 Formulas, stated once:
 - an entry is one player's standings row in one tournament;
 - win rate = wins / (wins + draws + losses), so draws count in the denominator, and entries
-  whose result record is unknown add no games;
+  whose result record is unknown add no games. The ratio is counted. A Swiss standing is not a top cut;
+- draw rate = draws / (wins + draws + losses), for the same entries and the same games as the win rate;
 - conversion rate = top cuts / entries in tournaments with a known top cut, where a top cut is
-  the player appearing in a "Top N" round;
+  a player id in ``cuts`` for a tournament with ``top_cut > 0`` and ``cut_known``. Final standing is not
+  that list, and a top cut size of 0 stays out of the denominator;
 - conversion score = 100 * top cuts / expected top cuts, where each entry in a tournament with a
   cut adds top_cut_size / field_size to the expected count;
 - play rate = entries running the card / entries with a complete 100-card deck;
@@ -77,9 +79,19 @@ def entry_stats(pairs: Iterable[tuple[Tournament, Standing]]) -> EntryStats | No
     )
 
 
+def _games(stats: EntryStats) -> int:
+    return stats.wins + stats.draws + stats.losses
+
+
 def win_rate(stats: EntryStats) -> float | None:
-    games = stats.wins + stats.draws + stats.losses
+    games = _games(stats)
     return stats.wins / games if games else None
+
+
+def draw_rate(stats: EntryStats) -> float | None:
+    """Draws over the same games as ``win_rate``. Counted. None when those entries played no games."""
+    games = _games(stats)
+    return stats.draws / games if games else None
 
 
 def conversion_rate(stats: EntryStats) -> float | None:
@@ -94,6 +106,62 @@ def coverage(snapshot: Snapshot) -> dict:
     entries = [standing for tournament in snapshot.tournaments() for standing in tournament.standings]
     with_deck = sum(1 for standing in entries if is_complete(standing))
     return {"entries": len(entries), "with a deck": with_deck, "share": with_deck / len(entries) if entries else 0.0}
+
+
+@dataclass(frozen=True)
+class WindowCoverage:
+    """Exact counts for one commander inside an already-windowed snapshot.
+
+    ``known_cut_tournaments`` counts tournaments whose top cut size is known and positive.
+    A recorded standing, including first place, is not a cut, and a cut size of 0 is not a top cut.
+    """
+
+    tournaments: int
+    entries: int
+    commander_entries: int
+    complete_decks: int
+    known_cut_tournaments: int
+    basis: str = "exact"
+
+    def to_dict(self) -> dict:
+        return {
+            "tournaments": self.tournaments,
+            "entries": self.entries,
+            "commander_entries": self.commander_entries,
+            "complete_decks": self.complete_decks,
+            "known_cut_tournaments": self.known_cut_tournaments,
+            "basis": self.basis,
+        }
+
+
+def window_coverage(snapshot: Snapshot, commanders: Iterable[str]) -> WindowCoverage:
+    """The window's tournaments, entries, this commander's entries, complete decks, and known top cuts."""
+    tournaments = snapshot.tournaments()
+    entries = [standing for tournament in tournaments for standing in tournament.standings]
+    return WindowCoverage(
+        tournaments=len(tournaments),
+        entries=len(entries),
+        commander_entries=len(commander_entries(snapshot, commanders)),
+        complete_decks=sum(1 for standing in entries if is_complete(standing)),
+        known_cut_tournaments=sum(1 for tournament in tournaments if tournament.top_cut and tournament.cut_known),
+    )
+
+
+def _count(count: int, one: str, many: str) -> str:
+    return f"{count} {one if count == 1 else many}"
+
+
+def coverage_text(covered: WindowCoverage) -> str:
+    """One exact line: the window, this commander, complete decks, and tournaments with a known top cut."""
+    return (
+        "window coverage: "
+        f"{_count(covered.tournaments, 'tournament', 'tournaments')}, "
+        f"{_count(covered.entries, 'entry', 'entries')}, "
+        f"{_count(covered.commander_entries, 'entry naming this commander', 'entries naming this commander')}, "
+        f"{_count(covered.complete_decks, 'complete deck', 'complete decks')}, "
+        f"{_count(covered.known_cut_tournaments, 'tournament with a known top cut', 'tournaments with a known top cut')} "
+        "(exact)"
+    )
 
 
 def _cut_rates(pairs: list[tuple[Tournament, Standing]]) -> dict:

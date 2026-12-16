@@ -30,6 +30,19 @@ def test_compare_prints_statistics_with_sample_sizes(tmp_path):
     assert "Data provided by TopDeck.gg" in text
 
 
+def test_compare_does_not_read_a_swiss_win_as_a_top_cut(tmp_path):
+    winner = Standing("p", "p", 3, 0, 0, (KINNAN,), (("Forest", "0c", 99),))
+    path = saved(tmp_path, [Tournament("t1", "Cup", 1_700_000_000, None, (winner,), frozenset(), cut_known=False)])
+    out = io.StringIO()
+    with redirect_stdout(out):
+        topdeck_compare.report(path, KINNAN)
+    text = out.getvalue()
+    assert "draw rate: 0.0% (3 games, counted)" in text
+    assert "conversion rate: n/a (no entries in tournaments with a known top cut; a Swiss standing is not a top cut)" in text
+    assert "selection gap: n/a (no tournament has a known top cut; a Swiss standing is not a top cut)" in text
+    assert "0 tournaments with a known top cut (exact)" in text
+
+
 def test_compare_labels_a_small_sample(tmp_path):
     one = Standing("p0", "p0", 0, 0, 0, (KINNAN,), (("Forest", "0c", 99),))
     path = saved(tmp_path, [Tournament("t1", "Cup", 1_700_000_000, 0, (one,), frozenset())])
@@ -58,9 +71,12 @@ def test_compare_labels_every_number_with_its_sample(tmp_path):
     text = out.getvalue()
     assert "2023-11-14" in text
     assert "entries, exact" in text
-    assert "games, estimate" in text
-    assert "entries with a deck, estimate" in text
+    assert "games, counted" in text
+    assert "draw rate:" in text
+    assert "entries with a deck, counted" in text
     assert "entries in tournaments with a known top cut, estimate" in text
+    assert "30-day slices:" in text
+    assert "window coverage:" in text
     assert "covered entries, estimate" in text
     assert "entries with a known cut, estimate" in text
 

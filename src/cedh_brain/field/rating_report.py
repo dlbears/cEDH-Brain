@@ -23,10 +23,13 @@ from cedh_brain.fetch import fetch as default_fetch
 from cedh_brain.field.associations import Build, builds, card_pairs, combo_associations, staple_cards
 from cedh_brain.field.composition import FieldComposition, Spread, field_composition
 from cedh_brain.field.deck_combos import DeckCombos, deck_combo_lines, deck_combos, deck_combos_dict, load_deck_combos
-from cedh_brain.field.field import CommanderField, build_field, normalise_cards
+from cedh_brain.field.field import CommanderField, build_field, normalise_cards, windowed
+from cedh_brain.field.slices import CommanderSlices, commander_slices, slice_lines
+from cedh_brain.field.summary import summarize
 from cedh_brain.field.insights import Insights, insights, percent
 from cedh_brain.field.pool import field_combos
 from cedh_brain.field.presentation import CARD_CREDIT, COMBO_CREDIT, WORDING, day_text, round_value, window_line
+from cedh_brain.fieldstats import WindowCoverage, coverage_text, window_coverage
 from cedh_brain.field.ratings import CardStat, RatingRules, card_stats, points, rate_deck, rules_text
 from cedh_brain.field.safeguards import FamilyResult
 from cedh_brain.importers.load import load_deck
@@ -36,6 +39,18 @@ from cedh_brain.snapshot import Snapshot
 
 WEAK_FIELD = 100
 NO_RATINGS = 30
+
+
+def _figure_line(name: str, figure) -> str:
+    """A counted ratio, with its player-clustered interval labelled estimate when one exists."""
+    if figure.value is None:
+        return f"{name}: n/a (no games)"
+    line = f"{name}: {percent(figure.value)} ({int(figure.denominator)} games, counted)"
+    if figure.low is None:
+        return f"{line}; likely range n/a (fewer than two players)"
+    return f"{line}; likely {percent(figure.low)} to {percent(figure.high)} (estimate)"
+
+
 PAIR_LIMIT = 10
 ASSOCIATIONS_RELATION = (
     "the combo lines here are the associations that passed their guard; every combo of this deck with its field play "
@@ -68,6 +83,8 @@ class RatingReport:
     credits: tuple[str, ...]
     against_field: FieldComposition | None = None
     deck_combos: DeckCombos | None = None
+    coverage: WindowCoverage | None = None
+    slices: CommanderSlices | None = None
 
     # ---- text
 
@@ -89,8 +106,18 @@ class RatingReport:
 
     def _field_lines(self) -> list[str]:
         lines = self._header_lines()
+        if self.coverage is not None:
+            lines.append(coverage_text(self.coverage))
         if not self.field:
-            return lines
+            return lines + self._rate_lines() + self._slice_lines()
+        lines += self._count_lines()
+        lines += self._rate_lines()
+        lines += self._slice_lines()
+        lines += self._size_lines()
+        lines += [f"deck warning: {warning.kind}: {warning.card}: {warning.detail}" for warning in self.warnings]
+        return lines
+
+    def _count_lines(self) -> list[str]:
         known = sum(1 for entry in self.field.entries if entry.cut is not None)
         players = len({entry.player_id for entry in self.field.entries if entry.player_id})
         games = sum(
@@ -98,18 +125,26 @@ class RatingReport:
             for entry in self.field.entries
             if None not in (entry.wins, entry.draws, entry.losses)
         )
-        lines += [
+        return [
             f"decks: {len(self.field)} (exact)",
             f"decks with a known cut: {known} (exact)",
             f"players: {players} (exact)",
             f"games: {games} (exact)",
         ]
+
+    def _rate_lines(self) -> list[str]:
+        summary = summarize(self.field)
+        return [_figure_line("win rate", summary.win), _figure_line("draw rate", summary.draw)]
+
+    def _slice_lines(self) -> list[str]:
+        return [] if self.slices is None else slice_lines(self.slices)
+
+    def _size_lines(self) -> list[str]:
         if len(self.field) < NO_RATINGS:
-            lines.append(f"no ratings: field too small ({len(self.field)} decks, needs {NO_RATINGS})")
-        elif len(self.field) < WEAK_FIELD:
-            lines.append(f"rating and association figures are weak below {WEAK_FIELD} decks ({len(self.field)} decks)")
-        lines += [f"deck warning: {warning.kind}: {warning.card}: {warning.detail}" for warning in self.warnings]
-        return lines
+            return [f"no ratings: field too small ({len(self.field)} decks, needs {NO_RATINGS})"]
+        if len(self.field) < WEAK_FIELD:
+            return [f"rating and association figures are weak below {WEAK_FIELD} decks ({len(self.field)} decks)"]
+        return []
 
     def _rating_lines(self) -> list[str]:
         if len(self.field) < NO_RATINGS:
@@ -652,7 +687,10 @@ def rating_report_of(
     if not deck.commanders:
         raise _no_commander()
     commanders = commander_names(entry.name for entry in deck.commanders)
+    window = windowed(snapshot, since_days, min_players)
     field = build_field(snapshot, commanders, since_days=since_days, min_players=min_players)
+    covered = window_coverage(window, commanders)
+    slices = commander_slices(window, commanders, field=field)
     normalised = normalise_cards((entry.name for entry in deck.cards), commanders)
     stats = card_stats(field, normalised) if field else {}
     groups = insights(field, normalised)
@@ -690,4 +728,6 @@ def rating_report_of(
         credits=tuple(credits),
         against_field=composed,
         deck_combos=own,
+        coverage=covered,
+        slices=slices,
     )

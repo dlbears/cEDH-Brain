@@ -13,11 +13,20 @@ WORDING = "associated with, not caused by"
 
 def tournament_credit(sources: Iterable[str]) -> str:
     """The credit line for the sites a tournament file was scraped from."""
-    found = set(sources)
+    found = {source for source in sources if source}
     if found == {"edhtop16"}:
         return EDH_TOP_16_CREDIT
-    if "edhtop16" in found and "topdeck" in found:
-        return "Data provided by TopDeck.gg and EDHTop16"
+    names = []
+    if "topdeck" in found:
+        names.append("TopDeck.gg")
+    if "edhtop16" in found:
+        names.append("EDHTop16")
+    if "cedh.events" in found:
+        names.append("stats.cedh.events")
+    if names and found <= {"topdeck", "edhtop16", "cedh.events"}:
+        if names == ["TopDeck.gg"]:
+            return TOP_DECK_CREDIT
+        return "Data provided by " + " and ".join(names)
     return TOP_DECK_CREDIT
 
 

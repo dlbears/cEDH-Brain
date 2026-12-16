@@ -67,6 +67,9 @@ def test_the_sections_come_in_order_with_their_bases(tmp_paths):
     field_lines = sections[0][2]
     assert any(line.startswith("commander: Kinnan, Bonder Prodigy") for line in field_lines)
     assert any(line.startswith("decks: 289 (exact)") for line in field_lines)
+    assert any(line.startswith("window coverage:") and "(exact)" in line for line in field_lines)
+    assert any(line.startswith("draw rate:") and "counted" in line for line in field_lines)
+    assert any(line.startswith("30-day slices:") for line in field_lines)
     assert any("window:" in line and "days" in line for line in field_lines)
     ratings = "\n".join(sections[2][2])
     assert "top-cut " in ratings

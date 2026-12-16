@@ -49,8 +49,14 @@ def tournament_db_path() -> Path:
     return PROJECT_ROOT / "tournaments.duckdb"
 
 
+def tournament_cuts_path(main: Path | None = None) -> Path:
+    """The cut list matched onto stored entries. It holds no standings of its own."""
+    root = tournament_db_path() if main is None else Path(main)
+    return root.parent / "tournament-cuts.duckdb"
+
+
 def tournament_bundle(path: Path | None = None) -> list[Path]:
-    """The main database plus each day file beside it.
+    """The main database plus each day file beside it, then the cut list when that file exists.
 
     A path that is not the main ``tournaments.duckdb`` is returned alone, so a test file and a single
     day file stay one database.
@@ -59,10 +65,9 @@ def tournament_bundle(path: Path | None = None) -> list[Path]:
     if main.name != "tournaments.duckdb":
         return [main]
     folder = main.parent / "tournament-days"
-    if not folder.is_dir():
-        return [main]
-    extra = sorted(file for file in folder.glob("*.duckdb") if file.is_file())
-    return [main, *extra]
+    days = sorted(file for file in folder.glob("*.duckdb") if file.is_file()) if folder.is_dir() else []
+    cuts = tournament_cuts_path(main)
+    return [main, *days, cuts] if cuts.is_file() else [main, *days]
 
 
 def _uses_project_data(root: Path | None) -> bool:

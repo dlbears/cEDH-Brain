@@ -9,6 +9,28 @@
   const why = row => (row.reasons && row.reasons.length ? row.reasons[0] : "no games with a known record");
   const GROUP_NOTE = "Rating words and differences are associated with the field's results, never a cause.";
 
+  function fractionFigure(rate, empty) {
+    if (!rate || rate.value === null || rate.value === undefined) return na(empty);
+    return figure(pct(rate.value), "counted", `${rate.numerator} of ${rate.denominator}`);
+  }
+
+  function sliceTable(slices) {
+    if (!slices || slices.reason) return h("p", {}, na((slices && slices.reason) || "no dated deck of this commander"));
+    return h("div", { class: "tablewrap" }, table("30-day slices. Counts are counted. Rates are plain ratios, with no interval.", ["From", "To", "Decks", "Win rate", "Draw rate", "Meta share"],
+      slices.slices.map(s => [
+        s.from, s.to, figure(String(s.decks), "counted", `${s.games} games`),
+        fractionFigure(s.win_rate, "no games in this slice"),
+        fractionFigure(s.draw_rate, "no games in this slice"),
+        fractionFigure(s.meta_share, "no entries naming a commander"),
+      ])));
+  }
+
+  function coverageFigure(cov) {
+    if (!cov) return na("no window");
+    const text = `${cov.tournaments} tournaments, ${cov.entries} entries, ${cov.commander_entries} naming this commander, ${cov.complete_decks} complete decks, ${cov.known_cut_tournaments} with a known top cut`;
+    return figure(text, "exact", "a Swiss standing is not a top cut");
+  }
+
 function pips(colors) {
   return colors.map(color => h("span", { class: `pip pip-${color}`, title: color === "C" ? "colourless" : color }, color));
 }
@@ -95,11 +117,14 @@ function imagePlaceholder(c) {
         if (!d.reliable) result.append(h("p", { class: "note" }, `not enough data: ${d.entries} entries (30 needed), so treat these numbers as a small sample.`));
         result.append(table(null, ["Figure", "Value"], [
           ["Entries", figure(String(d.entries), "exact", sample(d.entries))],
-          ["Win rate", d["win rate"] === null ? na("no games with a known record") : figure(`${d["win rate"]}%`, "estimate", `${d.games} games`)],
+          ["Window coverage", coverageFigure(d.coverage)],
+          ["Win rate", d["win rate"] === null ? na("no games") : figure(`${d["win rate"]}%`, "counted", `${d.games} games`)],
+          ["Draw rate", d["draw rate"] === null ? na("no games") : figure(`${d["draw rate"]}%`, "counted", `${d.games} games`)],
           ["Top cuts", figure(String(d["top cuts"]), "exact", `${d["known cuts"]} entries in tournaments with a known top cut`)],
-          ["Conversion rate", d["conversion rate"] === null ? na("no tournaments with a known cut") : figure(`${d["conversion rate"]}%`, "estimate", `${d["known cuts"]} entries with a known cut`)],
-          ["Meta share", d["meta share"] === null ? na("no decks") : figure(`${d["meta share"]}%`, "estimate", `${d["all entries"]} entries with a deck`)],
+          ["Conversion rate", d["conversion rate"] === null ? na("no tournaments with a known top cut; a Swiss standing is not a top cut") : figure(`${d["conversion rate"]}%`, "estimate", `${d["known cuts"]} entries with a known cut`)],
+          ["Meta share", d["meta share"] === null ? na("no decks") : figure(`${d["meta share"]}%`, "counted", `${d["all entries"]} entries with a deck`)],
         ]));
+        result.append(sliceTable(d.slices));
         result.append(table(`Most played cards across ${d["complete decks"]} complete decks`, ["Card", "Decks running it"],
           d.cards.map(c => [c.name, figure(`${c.with} of ${c.of}`, "exact", `sample ${c.of}`)])));
       } catch (error) { result.replaceChildren(h("p", {}, "could not load data")); }
@@ -187,7 +212,9 @@ function imagePlaceholder(c) {
             placeholderCell("Deck Rating"), placeholderCell("Win Rate Δ"), placeholderCell("Conv. Δ"), placeholderCell("Cards Analyzed"))),
           h("p", { class: "cmd-note" }, "COMMANDER STATS"),
           h("div", { class: "stat-rows", id: "dash-commander" }, h("div", { class: "stat-row" },
-            placeholderCell("Meta Share"), placeholderCell("Cmdr Win Rate"), placeholderCell("Conv. Score"), placeholderCell("Total Games"))),
+            placeholderCell("Meta Share"), placeholderCell("Cmdr Win Rate"), placeholderCell("Draw Rate"), placeholderCell("Conv. Score"), placeholderCell("Total Games"))),
+          h("p", { id: "dash-coverage", class: "muted" }, ""),
+          h("div", { id: "dash-slices" }),
           h("p", { class: "stat-legend", id: "dash-filters" }, "Showing data ", ...App.filterControls("dashboard"))));
       return box;
     }
@@ -220,7 +247,9 @@ function imagePlaceholder(c) {
           cardsAnalyzedCell());
         const c = s.commander;
         cmdRow.replaceChildren(
-          metaShareCell(c), commanderWinCell(c), conversionCell(c), gamesCell(c));
+          metaShareCell(c), commanderWinCell(c), commanderDrawCell(c), conversionCell(c), gamesCell(c));
+        box.querySelector("#dash-coverage").replaceChildren(coverageFigure(c.coverage));
+        box.querySelector("#dash-slices").replaceChildren(sliceTable(c.slices));
       } else {
         deckRow.querySelector(".cell").replaceWith(deckRatingCell());
       }
@@ -271,12 +300,23 @@ function imagePlaceholder(c) {
         h("div", { class: "sub" }, share.share === null || share.share === undefined ? "" : `of all decks: ${share.matching} of ${share.submitted} with a submitted list`));
     }
 
+    function commanderRateCell(label, rate, games) {
+      const missing = !rate || rate.value === null || rate.value === undefined;
+      const range = !rate || rate.low === null || rate.low === undefined
+        ? "likely range n/a (fewer than two players)"
+        : `likely ${pct(rate.low)} to ${pct(rate.high)} (estimate)`;
+      return h("div", { class: "stat cell", title: interval(rate && rate.low, rate && rate.high, pct) },
+        h("div", { class: "label" }, label),
+        h("div", { class: "value" }, missing ? na("no games") : pct(rate.value), missing ? "" : h("span", { class: "kind kind-counted" }, "counted")),
+        h("div", { class: "sub" }, missing ? "" : `${games} games · ${range}`));
+    }
+
     function commanderWinCell(c) {
-      const win = c.win || {};
-      return h("div", { class: "stat cell", title: App.interval(win.low, win.high, App.pct) },
-        h("div", { class: "label" }, "Cmdr Win Rate"),
-        h("div", { class: "value" }, win.value === null || win.value === undefined ? App.na("no games with a known record") : App.pct(win.value), h("span", { class: "kind kind-estimate" }, "estimate")),
-        h("div", { class: "sub" }, `${c.decks} decks · ${c.games} games`));
+      return commanderRateCell("Cmdr Win Rate", c.win, c.games);
+    }
+
+    function commanderDrawCell(c) {
+      return commanderRateCell("Draw Rate", c.draw, c.games);
     }
 
     function conversionCell(c) {
@@ -284,7 +324,7 @@ function imagePlaceholder(c) {
       return h("div", { class: "stat cell", title: App.interval(conv.low, conv.high, v => v.toFixed(0)) },
         h("div", { class: "label" }, "Conv. Score"),
         h("div", { class: "value" }, conv.value === null || conv.value === undefined ? App.na("no entries with a known top cut") : conv.value.toFixed(0), h("span", { class: "kind kind-estimate" }, "estimate")),
-        h("div", { class: "sub" }, "top cut performance · 100 = as many cuts as expected"));
+        h("div", { class: "sub" }, conv.value === null || conv.value === undefined ? "a Swiss standing is not a top cut" : "top cut performance · 100 = as many cuts as expected"));
     }
 
     function gamesCell(c) {

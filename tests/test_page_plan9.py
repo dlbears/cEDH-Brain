@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.workspace_support import KINNAN_TEXT, PAIR_TEXT
+from tests.workspace_support import KINNAN, KINNAN_TEXT, PAIR_TEXT
 
 
 def preview(page, text):
@@ -72,10 +72,27 @@ def test_the_dashboard_shows_all_eight_figures_with_their_labels(page):
     page.wait_for_selector("#dash-decklist .kind", timeout=25000)
     page.wait_for_selector("#dash-commander .kind", timeout=25000)
     labels = page.locator("#dashboard .stat .label").all_inner_texts()
-    for expected in ["Deck Rating", "Win Rate Δ", "Conv. Δ", "Cards Analyzed", "Meta Share", "Cmdr Win Rate", "Conv. Score", "Total Games"]:
+    for expected in ["Deck Rating", "Win Rate Δ", "Conv. Δ", "Cards Analyzed", "Meta Share", "Cmdr Win Rate", "Draw Rate", "Conv. Score", "Total Games"]:
         assert expected in labels, expected
+    coverage = page.locator("#dash-coverage").inner_text().casefold()
+    assert "exact" in coverage and "known top cut" in coverage
+    slices = page.locator("#dash-slices").inner_text().casefold()
+    assert "30-day slices" in slices or "no dated deck" in slices
     assert page.locator("#dashboard .kind").count() >= 6, "the known figures name their basis; an n/a cell shows its reason instead"
     assert page.locator("#dashboard .sub").count() >= 6, "figures carry their sample or derivation"
+
+
+def test_the_commander_lookup_prints_draw_rate_coverage_and_slices(page):
+    page.locator("summary", has_text="Look up a commander").click()
+    page.fill("#commander", KINNAN)
+    page.locator("form", has=page.locator("#commander")).locator("button").click()
+    page.wait_for_selector("#lookup-result h3", timeout=25000)
+    text = page.locator("#lookup-result").inner_text().casefold()
+    assert "draw rate" in text
+    assert "counted" in text
+    assert "window coverage" in text
+    assert "exact" in text
+    assert "30-day slices" in text or "no dated deck" in text
 
 
 def test_the_dashboard_shows_a_partner_pair_with_both_images(page):

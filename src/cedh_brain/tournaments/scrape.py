@@ -413,7 +413,8 @@ def complete_tids(paths: list[Path]) -> set[str]:
             rows = connection.execute(
                 """
                 select tid from tournaments t
-                where not exists (
+                where exists (select 1 from standings s0 where s0.tid = t.tid)
+                  and not exists (
                     select 1 from standings s
                     where s.tid = t.tid
                       and s.decklist_url is not null
