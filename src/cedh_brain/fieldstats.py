@@ -6,7 +6,8 @@ Formulas, stated once:
   whose result record is unknown add no games. The ratio is counted. A Swiss standing is not a top cut;
 - draw rate = draws / (wins + draws + losses), for the same entries and the same games as the win rate;
 - conversion rate = top cuts / entries in tournaments with a known top cut, where a top cut is
-  the player appearing in a "Top N" round. Final standing is not that list;
+  a player id in ``cuts`` for a tournament with ``top_cut > 0`` and ``cut_known``. Final standing is not
+  that list, and a top cut size of 0 stays out of the denominator;
 - conversion score = 100 * top cuts / expected top cuts, where each entry in a tournament with a
   cut adds top_cut_size / field_size to the expected count;
 - play rate = entries running the card / entries with a complete 100-card deck;

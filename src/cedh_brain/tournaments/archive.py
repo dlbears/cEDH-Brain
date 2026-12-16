@@ -322,6 +322,32 @@ class Database:
             [(tid, player_id, position, name, scryfall_id, count) for position, (name, scryfall_id, count) in enumerate(cards)],
         )
 
+    def save_known_cut(self, tid: str, top_cut: int, player_ids: list[str]) -> None:
+        """A known cut size and the stored player ids who made it. A size of 0 keeps an empty list."""
+        self._con.execute("BEGIN")
+        try:
+            self._con.execute(
+                """
+                insert into tournaments (tid, source, name, started_at, top_cut, cut_known)
+                values (?, ?, ?, null, ?, true)
+                on conflict (tid) do update set
+                    source = excluded.source,
+                    top_cut = excluded.top_cut,
+                    cut_known = true
+                """,
+                [tid, "cedh.events", tid, top_cut],
+            )
+            self._con.execute("delete from cuts where tid = ?", [tid])
+            if top_cut > 0 and player_ids:
+                self._con.executemany(
+                    "insert into cuts (tid, player_id) values (?, ?)",
+                    [(tid, player_id) for player_id in player_ids],
+                )
+            self._con.execute("COMMIT")
+        except Exception:
+            self._con.execute("ROLLBACK")
+            raise
+
     def counts(self) -> dict[str, int]:
         names = ("pages", "blocks", "catalog", "tournaments", "standings", "standing_commanders", "standing_cards", "cuts")
         return {name: int(self._con.execute(f"select count(*) from {name}").fetchone()[0]) for name in names}
