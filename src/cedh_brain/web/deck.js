@@ -16,13 +16,13 @@
 
   function sliceTable(slices) {
     if (!slices || slices.reason) return h("p", {}, na((slices && slices.reason) || "no dated deck of this commander"));
-    return table("30-day slices. Counts are counted. Rates are plain ratios, with no interval.", ["From", "To", "Decks", "Win rate", "Draw rate", "Meta share"],
+    return h("div", { class: "tablewrap" }, table("30-day slices. Counts are counted. Rates are plain ratios, with no interval.", ["From", "To", "Decks", "Win rate", "Draw rate", "Meta share"],
       slices.slices.map(s => [
         s.from, s.to, figure(String(s.decks), "counted", `${s.games} games`),
         fractionFigure(s.win_rate, "no games in this slice"),
         fractionFigure(s.draw_rate, "no games in this slice"),
         fractionFigure(s.meta_share, "no entries naming a commander"),
-      ]));
+      ])));
   }
 
   function coverageFigure(cov) {

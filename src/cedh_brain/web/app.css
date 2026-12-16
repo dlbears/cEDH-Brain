@@ -109,7 +109,8 @@ hr.rule { border: 0; border-top: 1px solid var(--border); margin: 1.5rem 0; }
 .card > h3:first-child { margin-top: 0; }
 
 /* ---- the summary dashboard ---- */
-.dashboard { display: grid; grid-template-columns: minmax(150px, 210px) 1fr; gap: 1.5rem; align-items: start; }
+.dashboard { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.dashboard > * { min-width: 0; }
 .dashboard .art { display: grid; gap: .5rem; justify-items: center; }
 .dashboard .art img, .dashboard .art .placeholder { width: 100%; max-width: 210px; border-radius: .5rem; box-shadow: var(--shadow); display: block; }
 .art .placeholder {
@@ -296,7 +297,7 @@ footer { padding: 1.25rem max(1rem, calc((100vw - 80rem) / 2)) 2rem; color: var(
   .cols-3 { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .dashboard { grid-template-columns: 1fr; }
+  .dashboard { grid-template-columns: minmax(0, 1fr); }
   .dashboard .art { grid-template-columns: 1fr; justify-items: start; }
   .cols { grid-template-columns: 1fr; }
   .page-title { font-size: 1.5rem; }
@@ -343,3 +344,5 @@ form .row { min-width: 0; }
 /* long tables and wide rows scroll inside their section instead of the page */
 section.block { overflow-x: auto; }
 .deck-actions, .stat-rows, .dashboard { min-width: 0; }
+#dash-slices { max-width: 100%; }
+#dash-coverage { overflow-wrap: anywhere; }
