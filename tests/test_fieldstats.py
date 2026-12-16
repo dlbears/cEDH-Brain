@@ -5,6 +5,8 @@ from cedh_brain.fieldstats import (
     commander_entries,
     conversion_rate,
     coverage,
+    draw_rate,
+    window_coverage,
     conversion_score,
     deck_entries,
     entry_stats,
@@ -45,6 +47,24 @@ def test_expected_top_cuts_count_only_tournaments_with_a_cut():
 
 def test_win_rate_counts_draws_in_the_denominator():
     assert win_rate(EntryStats(1, 2, 1, 1, 0, 0.0)) == 0.5
+
+
+def test_draw_rate_uses_the_same_games_as_the_win_rate():
+    stats = EntryStats(1, 2, 1, 1, 0, 0.0)
+    assert draw_rate(stats) == 0.25
+    assert win_rate(stats) == 0.5
+
+
+def test_a_first_place_standing_is_not_a_known_top_cut(tmp_path):
+    winner = standing("a", KINNAN, 4, 0, 0)
+    event = Tournament("t1", "Cup", 1_700_000_000, None, (winner,), frozenset(), cut_known=False)
+    snapshot = Snapshot(tmp_path / "s.jsonl.gz", [event])
+    covered = window_coverage(snapshot, [KINNAN])
+    assert covered.known_cut_tournaments == 0
+    assert covered.commander_entries == 1
+    stats = entry_stats(commander_entries(snapshot, [KINNAN]))
+    assert conversion_rate(stats) is None
+    assert selection_gap(snapshot) is None
 
 
 def test_rates_are_none_instead_of_dividing_by_zero():

@@ -39,6 +39,18 @@ def _items_field():
     )
 
 
+def test_draw_rate_is_draws_over_the_same_games():
+    import dataclasses
+
+    drawn = dataclasses.replace(entry(0, set(), 1, 4, player="a"), draws=2, losses=1)
+    other = dataclasses.replace(entry(1, set(), 3, 4, player="b"), draws=1, losses=0)
+    summary = summarize(field_of([drawn, other]))
+    assert summary.games == 8  # (1 + 2 + 1) + (3 + 1 + 0)
+    assert summary.win.value == pytest.approx(4 / 8)
+    assert summary.draw.value == pytest.approx(3 / 8)
+    assert summary.draw.low is not None and summary.draw.high is not None
+
+
 def test_interval_is_the_clustered_ratio_estimate():
     summary = summarize(_items_field())
     ratio = ratio_estimate([("a", 3, 5), ("a", 1, 5), ("b", 2, 4), ("c", 4, 5)])
@@ -79,7 +91,7 @@ def test_an_empty_field_is_all_none_and_zero_counts():
 
 
 def test_basis_labels_counts_and_estimates():
-    assert summarize(_items_field()).basis == "counted for the counts, estimate for the intervals"
+    assert summarize(_items_field()).basis == "counted for the ratios, estimate for the intervals"
 
 
 def test_an_entry_with_a_cut_but_no_cut_size_has_no_exposure():

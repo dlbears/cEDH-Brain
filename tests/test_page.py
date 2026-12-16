@@ -33,6 +33,9 @@ def test_commander_data_lists_card_play_rates(tmp_path):
     assert data["reliable"] is True and data["entries"] == 30
     assert data["cards"][0] == {"name": "Forest", "with": 30, "of": 30}
     assert data["win rate"] == 50.0
+    assert data["draw rate"] == 25.0
+    assert data["coverage"]["known_cut_tournaments"] == 1
+    assert data["slices"]["slices"] and "low" not in data["slices"]["slices"][0]["win_rate"]
 
 
 def test_commander_data_is_none_for_an_unknown_commander(tmp_path):

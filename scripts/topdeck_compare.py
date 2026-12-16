@@ -9,15 +9,19 @@ from typing import Iterable
 from cedh_brain.commanders import commander_identity, commander_label
 from cedh_brain.config import NO_SNAPSHOT, resolve_snapshot
 from cedh_brain.field.presentation import day_text
+from cedh_brain.field.slices import commander_slices, slice_lines
 from cedh_brain.fieldstats import (
     commander_entries,
     conversion_rate,
     conversion_score,
     coverage,
+    coverage_text,
     deck_entries,
+    draw_rate,
     entry_stats,
     is_reliable,
     meta_share,
+    window_coverage,
     win_rate,
 )
 from cedh_brain.page import gap_with_samples
@@ -33,9 +37,17 @@ def _points(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.1f}%"
 
 
-def _print_gap(gap: dict | None) -> None:
+NO_KNOWN_CUT = "no tournament has a known top cut; a Swiss standing is not a top cut"
+
+
+def _print_gap(snapshot: Snapshot) -> None:
+    gap = gap_with_samples(snapshot)
     if gap is None:
-        print("selection gap: none (no covered entries in a tournament with a known cut, exact)")
+        known = any(tournament.top_cut and tournament.cut_known for tournament in snapshot.tournaments())
+        if not known:
+            print(f"selection gap: n/a ({NO_KNOWN_CUT})")
+        else:
+            print("selection gap: none (no covered entries in a tournament with a known cut, exact)")
         return
     print("selection gap:")
     print(f"  covered win rate: {_points(gap['covered win rate'])} ({gap['covered entries']} covered entries, estimate)")
@@ -67,18 +79,33 @@ def _print_commander(snapshot: Snapshot, commanders: frozenset[str]) -> None:
     stats = entry_stats(commander_entries(snapshot, commanders))
     if stats is None:
         print("no entries in this snapshot (0 entries, exact)")
+        print("win rate: n/a (no games)")
+        print("draw rate: n/a (no games)")
+        for line in slice_lines(commander_slices(snapshot, commanders)):
+            print(line)
         return
     note = "" if is_reliable(stats.entries) else " (not enough data to be reliable)"
     print(f"entries: {stats.entries} ({stats.entries} entries, exact){note}")
     print(
         f"meta share: {_share(meta_share(snapshot, commanders))} "
-        f"({stats.entries} of {len(deck_entries(snapshot))} entries with a deck, estimate)"
+        f"({stats.entries} of {len(deck_entries(snapshot))} entries with a deck, counted)"
     )
-    selectors = f"{stats.known_cut_entries} entries in tournaments with a known top cut"
-    print(f"win rate: {_share(win_rate(stats))} ({stats.wins + stats.draws + stats.losses} games, estimate)")
-    print(f"conversion rate: {_share(conversion_rate(stats))} ({selectors}, estimate)")
+    games = stats.wins + stats.draws + stats.losses
+    if games:
+        print(f"win rate: {_share(win_rate(stats))} ({games} games, counted)")
+        print(f"draw rate: {_share(draw_rate(stats))} ({games} games, counted)")
+    else:
+        print("win rate: n/a (no games)")
+        print("draw rate: n/a (no games)")
+    for line in slice_lines(commander_slices(snapshot, commanders)):
+        print(line)
+    if stats.known_cut_entries:
+        selectors = f"{stats.known_cut_entries} entries in tournaments with a known top cut, estimate"
+    else:
+        selectors = "no entries in tournaments with a known top cut; a Swiss standing is not a top cut"
+    print(f"conversion rate: {_share(conversion_rate(stats))} ({selectors})")
     score = conversion_score(stats)
-    print(f"conversion score: {'n/a' if score is None else round(score, 1)} ({selectors}, estimate)")
+    print(f"conversion score: {'n/a' if score is None else round(score, 1)} ({selectors})")
 
 
 def _sized(snapshot: Snapshot, min_players: int | None) -> Snapshot:
@@ -128,7 +155,8 @@ def report(
         f"coverage: {100 * deck_coverage['share']:.1f}% "
         f"({deck_coverage['with a deck']} of {deck_coverage['entries']} entries, exact)"
     )
-    _print_gap(gap_with_samples(snapshot))
+    print(coverage_text(window_coverage(snapshot, commanders)))
+    _print_gap(snapshot)
     _print_commander(snapshot, commanders)
     if reference_entries is not None and reference_days is not None:
         _print_reference(full, commanders, reference_entries, reference_days, min_players)

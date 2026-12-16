@@ -10,16 +10,19 @@ from typing import Iterable
 
 from cedh_brain.commanders import commander_identity, commander_label
 
+from cedh_brain.field.slices import commander_slices
 from cedh_brain.fieldstats import (
     commander_entries,
     conversion_rate,
     conversion_score,
     coverage,
     deck_entries,
+    draw_rate,
     entry_stats,
     is_reliable,
     meta_share,
     selection_gap,
+    window_coverage,
     win_rate,
 )
 from cedh_brain.snapshot import Snapshot, is_complete
@@ -79,6 +82,9 @@ def commander_data(snapshot: Snapshot, commander: str | Iterable[str], limit: in
         "entries": stats.entries,
         "reliable": is_reliable(stats.entries),
         "win rate": _rate(win_rate(stats)),
+        "win rate basis": "counted",
+        "draw rate": _rate(draw_rate(stats)),
+        "draw rate basis": "counted",
         "games": stats.wins + stats.draws + stats.losses,
         "top cuts": stats.top_cuts,
         "conversion rate": _rate(conversion_rate(stats)),
@@ -88,5 +94,7 @@ def commander_data(snapshot: Snapshot, commander: str | Iterable[str], limit: in
         "meta share": _rate(meta_share(snapshot, commanders)),
         "all entries": all_entries,
         "complete decks": len(complete),
+        "coverage": window_coverage(snapshot, commanders).to_dict(),
+        "slices": commander_slices(snapshot, commanders).to_dict(),
         "cards": cards,
     }
