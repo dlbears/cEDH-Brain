@@ -704,6 +704,32 @@ function imagePlaceholder(c) {
         ["Interaction", figure(String(p.interaction), p.basis)], ["Free interaction", figure(String(p.free_interaction), p.basis)],
         ["Two-card combos", p.two_card_combos === null ? na("the deck's combo request failed") : figure(String(p.two_card_combos), p.basis)]]));
       if (s.play_style) body.push(h("p", {}, "Play style reading: ", figure(s.play_style.label, s.play_style.basis, `confidence ${s.play_style.confidence}`), h("span", { class: "muted" }, ` ${s.play_style.reasons.join(" ")}`)));
+      const lab = h("div", { id: "casting-lab" });
+      const seed = h("input", { type: "number", id: "lab-seed", value: "1", "aria-label": "Casting lab seed" });
+      const run = h("button", { type: "button", id: "lab-run" }, "Run casting lab");
+      run.onclick = async () => {
+        lab.replaceChildren(h("p", { class: "muted" }, "Running seeded trials…"));
+        try {
+          const report = await post("/api/casting-lab", { deck, seed: Number(seed.value), trials: 2000, mulligan: true });
+          if (report.keepable === null) lab.replaceChildren(h("p", {}, na((report.reason || "unsupported").replace(/^n\/a \(|\)$/g, ""))));
+          else {
+            const curve = (report.on_curve || []).map(row => [
+              `Turn ${row.turn} on the play`,
+              figure(pct(row.rate), "estimate", row.sample),
+              `${pct(row.low)} to ${pct(row.high)}`,
+            ]);
+            lab.replaceChildren(
+              h("p", {}, "Keepable after London mulligans ", figure(pct(report.keepable), "estimate", report.sample || `${report.trials} trials, seed ${report.seed}`),
+                report.low === null ? "" : ` likely ${pct(report.low)} to ${pct(report.high)}`),
+              h("p", { class: "muted" }, report.rules),
+              curve.length ? h("div", { class: "tablewrap" }, table(null, ["On-curve", "Estimate", "Likely range"], curve)) : "",
+              report.excluded && report.excluded.length ? h("p", { class: "note" }, `Excluded or caveated: ${report.excluded.join(", ")}`) : "",
+              ...(report.notes || []).map(note => h("p", { class: "muted" }, note)),
+            );
+          }
+        } catch (error) { lab.replaceChildren(errorBox(error)); }
+      };
+      body.push(h("h3", {}, "Casting lab"), h("p", { class: "muted" }, "Optional estimate. Exact opening-hand odds stay above. Unsupported restrictions return n/a."), h("div", { class: "row" }, seed, run), lab);
       fill("mana", ...body);
     }
   }

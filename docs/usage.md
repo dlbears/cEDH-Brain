@@ -59,7 +59,9 @@ verified cut finishes — each of which can be opened read-only or compared with
 warnings (warned, never blocked); card ratings; four insight groups; the known combos (in the
 deck, one and two cards away, eight to a page, each card shown as a small picture you can click for its Oracle text and
 rules in a side panel); the deck against its field (the middle half of the field's decks marked on each bar and on the
-mana curve); mana and opening hands; and associations. Click any card for its image, Oracle text, rating line with
+mana curve); mana, playable sources, opening hands, and an optional casting lab; and associations. The casting lab
+runs seeded London-mulligan trials and on-curve estimates; exact opening-hand odds stay above it. Restricted sources
+return n/a. Click any card for its image, Oracle text, rating line with
 sample sizes, and use in the field. Every chart has the same numbers as a table beneath it. Press 1–5 to switch
 screens and ? for the list of shortcuts.
 
