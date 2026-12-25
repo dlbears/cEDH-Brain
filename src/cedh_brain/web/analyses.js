@@ -510,6 +510,57 @@
     return h("div", { id: "draft-result" }, body);
   };
 
+  App.screens.replay = async (args, query) => {
+    const commander = query.get("commander") || "";
+    const pod = query.get("pod") || "";
+    const commanderInput = h("input", { type: "text", id: "replay-commander", value: commander, "aria-label": "Commander or partner pair" });
+    const podInput = h("input", { type: "text", id: "replay-pod", value: pod, "aria-label": "Pod commanders, separated by |" });
+    const form = h("form", { id: "replay-form" }, h("div", { class: "row" },
+      h("label", {}, "Commander", commanderInput), h("label", {}, "Pod overlay", podInput),
+      h("button", { type: "submit", class: "primary" }, "Replay field")));
+    form.onsubmit = event => {
+      event.preventDefault();
+      const next = new URLSearchParams();
+      if (commanderInput.value.trim()) next.set("commander", commanderInput.value.trim());
+      podInput.value.split("|").map(name => name.trim()).filter(Boolean).forEach(name => next.append("pod", name));
+      location.hash = `#/replay?${next}`;
+    };
+    const body = [h("h1", {}, "Field replay"), h("p", { class: "muted" }, "Freeze a draft before a cutoff, then score later events. Pod overlay stays separate from observed prevalence. This is not a matchup forecast."), form];
+    if (!commander) return h("div", {}, body);
+    const params = new URLSearchParams({ commander });
+    query.getAll("pod").forEach(name => params.append("pod", name));
+    const report = await get(`/api/analysis/replay?${params}&${App.filterQuery()}`);
+    App.setProvenance(report.provenance);
+    if (report.abstain) {
+      body.push(h("p", {}, na((report.reason || "abstained").replace(/^n\/a \(|\)$/g, ""))));
+      return h("div", {}, body);
+    }
+    body.push(h("p", { id: "replay-recommendation" }, report.recommendation), h("p", { class: "muted" }, report.note));
+    body.push(h("div", { class: "tablewrap" }, table(null, ["Cutoff", "Later lists", "Draft error", "Last list", "Popularity", "Abstain"],
+      report.windows.map(window => [
+        String(window.cutoff), String(window.later_lists),
+        window.draft.inclusion_error === null ? na(window.draft.reason || "no score") : figure(window.draft.inclusion_error.toFixed(2), "counted"),
+        window.last_list.inclusion_error === null ? na(window.last_list.reason || "no score") : figure(window.last_list.inclusion_error.toFixed(2), "counted"),
+        window.popularity.inclusion_error === null ? na(window.popularity.reason || "no score") : figure(window.popularity.inclusion_error.toFixed(2), "counted"),
+        window.abstain ? "yes" : "no",
+      ]))));
+    if (report.pod_overlay) {
+      body.push(h("h2", {}, "Pod overlay"), h("p", { class: "muted" }, "Observed prevalence is listed separately. No matchup odds."),
+        h("div", { class: "tablewrap" }, table(null, ["Commander", "Observed entries"], report.pod_overlay.map(row => [row.commander, String(row.observed_entries)]))));
+    }
+    if (report.answers) {
+      body.push(h("h2", {}, "Plausible answers"), h("p", {}, report.answers.reason ? na(report.answers.reason.replace(/^n\/a \(|\)$/g, "")) : `${report.answers.count} tagged interaction cards`, h("span", { class: "muted" }, ` ${report.answers.reading}`)));
+    }
+    const save = h("button", { type: "button", id: "replay-save" }, "Save evidence record");
+    const saved = h("p", { id: "replay-saved" });
+    save.onclick = async () => {
+      const result = await post("/api/analysis/replay", { commander, pod: query.getAll("pod"), save: true });
+      saved.replaceChildren(`Saved ${result.evidence.path}`);
+    };
+    body.push(save, saved);
+    return h("div", { id: "replay-result" }, body);
+  };
+
   App.screens.missing = async () => h("div", {}, h("h1", {}, "Nothing here"), h("p", {}, h("a", { href: "#/" }, "Back to the decks")));
   App.boot();
 })();
