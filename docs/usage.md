@@ -75,6 +75,8 @@ discard them. Saving is refused, with the reason, if the deck changed since the 
 never changes the deck until you press *Apply*, which saves a new version; *Dismiss* keeps the deck as it is. A suggestion
 whose cards no longer fit the deck is marked stale with the reason.
 
+**Draft.** Choose a commander and optional build. The page starts from one observed complete list, locks commanders, core and win lines, and fills flex slots from compatible observed packages. It abstains rather than invent cards or drop a lock.
+
 **Meta.** Browse commanders without importing a deck. Search a commander or pair, sort by share, samples, win rate or conversion, then open builds, cards and reference lists. Staple, flex and fringe bands are 75%+, 30–<75% and under 30%. Cut lift is P(card | cut) / P(card | missed cut).
 
 **Package.** The decks of one commander that hold (and do not hold) some cards, against the rest of their field, with a

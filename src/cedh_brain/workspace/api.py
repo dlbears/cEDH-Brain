@@ -92,6 +92,32 @@ def _meta_commander(ws: Workspace, params, query, body) -> Any:
     )
 
 
+def _draft(ws: Workspace, params, query, body) -> Any:
+    label = (query.one("commander") or "").strip()
+    if not label:
+        raise bad_input("commander is required")
+    commanders = tuple(sorted(commander_set(label)))
+    if not commanders:
+        raise bad_input("commander is empty: give a name, or a partner pair as 'A / B'")
+    floors = {}
+    raw = query.one("role_floors")
+    if raw:
+        for part in raw.split(","):
+            if not part.strip():
+                continue
+            role, _, need = part.partition(":")
+            if not need.isdigit():
+                raise bad_input("role_floors must look like ramp:8,draw:10")
+            floors[role.strip()] = int(need)
+    return ws.draft(
+        filters_from(query),
+        commanders,
+        build_label=query.one("build"),
+        locked=query.many("lock"),
+        role_floors=floors or None,
+    )
+
+
 def _card(ws: Workspace, params, query, body) -> Any:
     name = (query.one("name") or "").strip()
     if not name:
@@ -196,6 +222,7 @@ ROUTES: list[tuple[str, str, Handler, int]] = [
     ("GET", r"/api/analysis/threat", lambda ws, p, q, b: ws.threat(filters_from(q), q.many("commander")), 200),
     ("GET", r"/api/analysis/meta", lambda ws, p, q, b: ws.meta_index(filters_from(q), q.one("q") or "", q.whole("offset", minimum=0) or 0, q.one("sort") or "share"), 200),
     ("GET", r"/api/analysis/meta/commander", _meta_commander, 200),
+    ("GET", r"/api/analysis/draft", _draft, 200),
     (
         "GET",
         r"/api/analysis/compare",

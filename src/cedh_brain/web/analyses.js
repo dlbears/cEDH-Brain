@@ -441,6 +441,58 @@
       h("div", { class: "tablewrap" }, table(null, ["Player", "Tournament", "Place", "", ""], listRows)));
   }
 
+  App.screens.draft = async (args, query) => {
+    const commander = query.get("commander") || "";
+    const build = query.get("build") || "";
+    const locks = query.get("lock") || "";
+    const floors = query.get("role_floors") || "";
+    const commanderInput = h("input", { type: "text", id: "draft-commander", value: commander, "aria-label": "Commander or partner pair" });
+    const buildInput = h("input", { type: "text", id: "draft-build", value: build, "aria-label": "Build label" });
+    const lockInput = h("input", { type: "text", id: "draft-locks", value: locks, "aria-label": "Locked cards, comma separated" });
+    const floorInput = h("input", { type: "text", id: "draft-floors", value: floors, "aria-label": "Role floors, such as ramp:8" });
+    const form = h("form", { id: "draft-form" }, h("div", { class: "row" },
+      h("label", {}, "Commander", commanderInput), h("label", {}, "Build", buildInput),
+      h("label", {}, "Locks", lockInput), h("label", {}, "Role floors", floorInput),
+      h("button", { type: "submit", class: "primary" }, "Generate draft")));
+    form.onsubmit = event => {
+      event.preventDefault();
+      const next = new URLSearchParams();
+      if (commanderInput.value.trim()) next.set("commander", commanderInput.value.trim());
+      if (buildInput.value.trim()) next.set("build", buildInput.value.trim());
+      lockInput.value.split(",").map(name => name.trim()).filter(Boolean).forEach(name => next.append("lock", name));
+      if (floorInput.value.trim()) next.set("role_floors", floorInput.value.trim());
+      location.hash = `#/draft?${next}`;
+    };
+    const body = [h("h1", {}, "Build draft"), h("p", { class: "muted" }, "Starts from one observed complete list of a chosen build. Cards are never invented. If locks or role floors cannot be met, the draft abstains."), form];
+    if (!commander) return h("div", {}, body);
+    const params = new URLSearchParams({ commander });
+    if (build) params.set("build", build);
+    query.getAll("lock").forEach(name => params.append("lock", name));
+    if (floors) params.set("role_floors", floors);
+    const report = await get(`/api/analysis/draft?${params}&${App.filterQuery()}`);
+    App.setProvenance(report.provenance);
+    if (report.abstain) {
+      body.push(h("p", { id: "draft-abstain" }, na((report.reason || "abstained").replace(/^n\/a \(|\)$/g, ""))));
+      return h("div", {}, body);
+    }
+    body.push(h("p", { id: "draft-summary" }, `${report.card_count} cards including ${report.commander} from ${report.representative.tournament}. Build ${report.build}.`),
+      h("p", { class: "muted" }, report.note));
+    body.push(h("div", { class: "tablewrap" }, table(null, ["Card", "Qty", "Origin", "Field", "Build", "Players", "Alternatives"],
+      report.slots.map(slot => [
+        slot.name, String(slot.quantity), slot.origin,
+        slot.field_inclusion === null ? na("no lists") : figure(pct(slot.field_inclusion), "counted"),
+        slot.build_inclusion === null ? na("no build lists") : figure(pct(slot.build_inclusion), "counted"),
+        String(slot.players), (slot.alternatives || []).join(", ") || "—",
+      ]))));
+    const held = report.held_out;
+    body.push(h("h2", {}, "Held-out package coverage"),
+      h("p", {}, "Draft ", held.draft.jaccard === undefined ? na(held.draft.reason || "no held-out lists") : figure(held.draft.jaccard.toFixed(2), "counted", `${held.draft.held_out_lists} lists`),
+        " · popularity baseline ", held.popularity.jaccard === undefined ? na(held.popularity.reason || "no held-out lists") : figure(held.popularity.jaccard.toFixed(2), "counted")),
+      h("p", { class: "muted" }, held.note));
+    if (report.unresolved && report.unresolved.length) body.push(h("p", { class: "note" }, `Unresolved evidence: ${report.unresolved.join(", ")}`));
+    return h("div", { id: "draft-result" }, body);
+  };
+
   App.screens.missing = async () => h("div", {}, h("h1", {}, "Nothing here"), h("p", {}, h("a", { href: "#/" }, "Back to the decks")));
   App.boot();
 })();
