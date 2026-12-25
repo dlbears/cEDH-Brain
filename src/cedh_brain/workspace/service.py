@@ -335,6 +335,8 @@ class Workspace:
         snapshot = windowed(self.snapshot(), filters.since_days, filters.min_players)
         payload = summary_data(snapshot, revision=self.revision())
         payload["filters"] = filters.to_dict()
+        payload["sample"] = self.snapshot_path.name != "tournaments.duckdb"
+        payload["stale"] = False
         return payload
 
     def legacy_commander(self, name: str, filters: Filters) -> dict[str, Any] | None:

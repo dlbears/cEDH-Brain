@@ -179,7 +179,7 @@ const App = (() => {
       }
       const w = prov.window || {};
       items.push(h("span", { class: "item", id: "bar-data" }, h("b", {}, "Data "),
-        `${(prov.credits && prov.credits[0]) || prov.snapshot.credit || "tournament data"} · ${plural(prov.snapshot.tournaments, "tournament")}, last event ${prov.snapshot.span.end || "n/a (undated)"}, import time ${prov.snapshot.import_time || "n/a (import time unknown)"}`));
+        `${(prov.credits && prov.credits[0]) || prov.snapshot.credit || "tournament data"} · ${plural(prov.snapshot.tournaments, "tournament")}, last event ${prov.snapshot.span.end || "n/a (undated)"}, import time ${prov.snapshot.import_time || "n/a (import time unknown)"}${prov.snapshot.file && prov.snapshot.file !== "tournaments.duckdb" ? " · sample data" : ""}`));
       items.push(h("span", { class: "item", id: "bar-window" }, h("b", {}, "Window "),
         w.start ? `${w.start} to ${w.end}, ${plural(w.tournaments, "tournament")}` : "no tournaments in the window",
         prov.filters.all_time ? " (all time)" : ` (last ${prov.filters.since_days} days)`,
@@ -191,7 +191,7 @@ const App = (() => {
     } else if (app.summary) {
       const s = app.summary;
       items.push(h("span", { class: "item", id: "bar-data" }, h("b", {}, "Data "),
-        s.span ? `${s.credit || "tournament data"} · ${plural(s.tournaments, "tournament")}, ${new Date(s.span[0] * 1000).toISOString().slice(0, 10)} to ${new Date(s.span[1] * 1000).toISOString().slice(0, 10)}` : "no tournaments saved yet"));
+        s.span ? `${s.credit || "tournament data"} · ${plural(s.tournaments, "tournament")}, ${new Date(s.span[0] * 1000).toISOString().slice(0, 10)} to ${new Date(s.span[1] * 1000).toISOString().slice(0, 10)}${s.sample ? " · sample data" : ""}` : "no tournaments saved yet"));
     }
     items.push(...filterControls());
     if (prov && prov.small_sample) items.push(h("span", { class: "warn", id: "bar-small" }, "Small sample: a field under 30 decks, so read every figure as a rough estimate."));
