@@ -17,6 +17,10 @@ A `topdeck/snapshot.jsonl.gz` in the data folder is used instead of that databas
 says how to download one with a TopDeck.gg API key, and how to try the page on a small sample snapshot. Without
 either file the server stops and says what is missing.
 
+Audit the local bundle with `scripts/audit_bundle.py`. A replacement bundle is staged with
+`scripts/import_bundle.py stage`, promoted only after the manifest matches, and rolled back from the last good
+revision. These commands stay on this computer and do not call TopDeck or cedh.io.
+
 Open the address in a browser. The server listens on 127.0.0.1 only, so nothing else on the network can reach it.
 
 `scripts/serve.py` takes `--port`, `--snapshot FILE`, `--data DIR` (where decks, suggestions and caches are kept) and
