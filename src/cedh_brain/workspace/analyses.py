@@ -24,6 +24,7 @@ from cedh_brain.field.ratings import card_stats
 from cedh_brain.field.rating_report import NO_RATINGS, rating_report_of, rating_row_dict
 from cedh_brain.charts.data import composition_curve, composition_type_bars, ratings_forest
 from cedh_brain.field.alternatives import package_alternatives
+from cedh_brain.field.replay import field_replay
 from cedh_brain.field.draft import build_draft
 from cedh_brain.field.meta import commander_detail, commander_index, page as meta_page
 from cedh_brain.field.summary import summarize_commanders
@@ -616,6 +617,28 @@ def alternatives_payload(
         "provenance": provenance(
             snapshot, filters, {"commander": report["commander"], "alternatives": report.get("build")},
             credits=(snapshot.credit,), field_decks={report["commander"]: report.get("field_decks")},
+        ),
+        **report,
+    }
+
+
+def replay_payload(
+    snapshot: Snapshot,
+    filters: Filters,
+    commanders: tuple[str, ...],
+    *,
+    cutoff: int | None,
+    pod: tuple[str, ...],
+    store: CardStore | None,
+    revision: str | None,
+) -> dict[str, Any]:
+    report = field_replay(
+        snapshot, commanders, cutoff=cutoff, pod=pod, store=store, revision=revision,
+    )
+    return {
+        "provenance": provenance(
+            snapshot, filters, {"commander": report.get("commander"), "replay": True},
+            credits=(snapshot.credit,), field_decks={},
         ),
         **report,
     }

@@ -75,6 +75,8 @@ discard them. Saving is refused, with the reason, if the deck changed since the 
 never changes the deck until you press *Apply*, which saves a new version; *Dismiss* keeps the deck as it is. A suggestion
 whose cards no longer fit the deck is marked stale with the reason.
 
+**Replay.** Freeze a draft before a cutoff and score later events against last-list and popularity baselines. A pod overlay is separate from observed prevalence. Known lines with tagged interaction are plausible answers, not matchup odds. If the draft has no consistent advantage, the page keeps the comparison and does not promote a default recommendation.
+
 **Draft.** Choose a commander and optional build. The page starts from one observed complete list, locks commanders, core and win lines, and fills flex slots from compatible observed packages. It abstains rather than invent cards or drop a lock. After a draft, two or three exclusive package swaps are shown with both cohorts, pilot overlap, raw and shrunk win differences, and a one-unit preview that does not save.
 
 **Meta.** Browse commanders without importing a deck. Search a commander or pair, sort by share, samples, win rate or conversion, then open builds, cards and reference lists. Staple, flex and fringe bands are 75%+, 30–<75% and under 30%. Cut lift is P(card | cut) / P(card | missed cut).

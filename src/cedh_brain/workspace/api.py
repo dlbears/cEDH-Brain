@@ -92,6 +92,25 @@ def _meta_commander(ws: Workspace, params, query, body) -> Any:
     )
 
 
+def _replay(ws: Workspace, params, query, body) -> Any:
+    from cedh_brain.field.replay import save_evidence
+
+    label = (query.one("commander") or body.get("commander") or "").strip()
+    if not label:
+        raise bad_input("commander is required")
+    commanders = tuple(sorted(commander_set(label)))
+    if not commanders:
+        raise bad_input("commander is empty: give a name, or a partner pair as 'A / B'")
+    cutoff = query.whole("cutoff") if query.one("cutoff") else body.get("cutoff")
+    if cutoff is not None and (not isinstance(cutoff, int) or isinstance(cutoff, bool)):
+        raise bad_input("cutoff must be a unix timestamp")
+    pod = query.many("pod") or tuple(body.get("pod") or ())
+    report = ws.replay(filters_from(query), commanders, cutoff=cutoff, pod=tuple(pod))
+    if body.get("save"):
+        report = {**report, "evidence": save_evidence(ws.data_dir / "evidence", report)}
+    return report
+
+
 def _alternatives(ws: Workspace, params, query, body) -> Any:
     label = (query.one("commander") or "").strip()
     if not label:
@@ -234,6 +253,8 @@ ROUTES: list[tuple[str, str, Handler, int]] = [
     ("GET", r"/api/analysis/meta/commander", _meta_commander, 200),
     ("GET", r"/api/analysis/draft", _draft, 200),
     ("GET", r"/api/analysis/alternatives", _alternatives, 200),
+    ("GET", r"/api/analysis/replay", _replay, 200),
+    ("POST", r"/api/analysis/replay", _replay, 200),
     (
         "GET",
         r"/api/analysis/compare",

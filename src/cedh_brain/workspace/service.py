@@ -392,6 +392,16 @@ class Workspace:
             ),
         )
 
+    def replay(
+        self, filters: Filters, commanders: tuple[str, ...], *, cutoff: int | None, pod: tuple[str, ...]
+    ) -> dict[str, Any]:
+        return self._cached(
+            "replay", (), filters, (commanders, cutoff, pod),
+            lambda snapshot: analyses.replay_payload(
+                snapshot, filters, commanders, cutoff=cutoff, pod=pod, store=self.store, revision=self.revision()
+            ),
+        )
+
     def alternatives(self, filters: Filters, commanders: tuple[str, ...], *, build_label: str | None) -> dict[str, Any]:
         return self._cached(
             "alternatives", (), filters, (commanders, build_label),
