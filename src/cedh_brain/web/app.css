@@ -62,10 +62,11 @@ a:hover { text-decoration: underline; }
   padding: 0 max(1rem, calc((100vw - 80rem) / 2));
   height: 3.5rem; background: var(--surface); border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 30;
+  max-width: 100%; overflow-x: hidden;
 }
 .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; white-space: nowrap; }
 .brand .dot { color: var(--primary); }
-.top nav { display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; }
+.top nav { display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1; }
 .top nav::-webkit-scrollbar { display: none; }
 .top nav a {
   color: var(--text-mute); padding: .45rem .75rem; border-radius: calc(var(--radius) - 2px);
@@ -222,7 +223,7 @@ form label { display: flex; flex-direction: column; gap: .2rem; font-size: .85re
 .tabs .count { color: var(--text-mute); font-weight: 400; }
 
 /* ---- tables ---- */
-.tablewrap { overflow-x: auto; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); }
+.tablewrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 caption { text-align: left; color: var(--text-mute); padding: .5rem .75rem 0; font-size: .85rem; }
 th, td { padding: .5rem .75rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }

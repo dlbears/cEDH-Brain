@@ -85,27 +85,27 @@
         smaller.length ? h("a", { href: `#/package?${q}` }, "Analyse a smaller package") : "Name fewer include cards to compare a smaller package.",
         " The field average stays separate from the matching-versus-rest difference."));
     }
-    out.append(h("h3", {}, "Decks that match"), table(null, ["Figure", "Value"], [
+    out.append(h("h3", {}, "Decks that match"), h("div", { class: "tablewrap" }, table(null, ["Figure", "Value"], [
       ["Matching decks", figure(`${p.matching_decks} of ${p.field_decks}`, "counted", "decks of this commander in the window")],
       ["Share of the field's decks", p.share.value === null ? na("the field has no decks") : figure(pct(p.share.value), "counted")],
       ["Players / games", `${p.players} players, ${p.games} games`],
-      ["Evidence", p.evidence ? h("span", {}, p.evidence, h("span", { class: "sample" }, p.evidence_rule)) : na("no matching decks")]]));
+      ["Evidence", p.evidence ? h("span", {}, p.evidence, h("span", { class: "sample" }, p.evidence_rule)) : na("no matching decks")]])));
     if (Object.keys(p.any_decks).length) out.append(table(null, ["Card shown", "Matching decks holding it"], Object.entries(p.any_decks).map(([k, v]) => [k, figure(String(v), "counted")])));
     if (p.never_seen.length) out.append(h("p", { class: "note" }, `Never seen in this commander's decks: ${p.never_seen.join(", ")}`));
     for (const note of p.notes) out.append(h("p", { class: "note" }, note));
     out.append(h("h3", {}, "Matching decks against the rest"), h("p", { class: "muted" }, m.reading),
-      table(null, ["", "Matching decks", "Rest of the field", "Difference", "Field average"], [comparisonRows("Win rate", m.win_rate, "rate"), comparisonRows("Conversion score", m.conversion_score, "score")]));
+      h("div", { class: "tablewrap" }, table(null, ["", "Matching decks", "Rest of the field", "Difference", "Field average"], [comparisonRows("Win rate", m.win_rate, "rate"), comparisonRows("Conversion score", m.conversion_score, "score")])));
     const t = r.trend;
     out.append(h("h3", {}, "Trend"), h("p", { class: "muted" }, t.rule));
     if (t.slices.length) out.append(Charts.trend(t.slices.map(s => ({ label: s.from.slice(5), series: { "Share of decks holding the package": s.inclusion.value, "Win rate of matching decks": s.win_rate_matching.value } })), ["Share of decks holding the package", "Win rate of matching decks"], "Trend by 30-day slice (counted)"));
     else out.append(h("p", {}, na("no dated decks")));
     out.append(h("h3", {}, "Best results"));
-    out.append(r.best_results.length ? table(null, ["Tournament", "Date", "Players", "Player", "Record"], r.best_results.map(b => [b.tournament, b.started || na("undated"), String(b.tournament_size), b.player || na("unknown"), `${b.wins}-${b.losses}-${b.draws}`])) : h("p", {}, na("no matching decks with a result")));
+    out.append(r.best_results.length ? h("div", { class: "tablewrap" }, table(null, ["Tournament", "Date", "Players", "Player", "Record"], r.best_results.map(b => [b.tournament, b.started || na("undated"), String(b.tournament_size), b.player || na("unknown"), `${b.wins}-${b.losses}-${b.draws}`]))) : h("p", {}, na("no matching decks with a result")));
     out.append(h("h3", {}, "Other commanders playing this package"), h("p", { class: "muted" }, r.elsewhere.reason));
-    out.append(r.elsewhere.rows.length ? table(null, ["Commander", "Matching decks", "Play rate", "Win rate (matching / rest / difference)", "Evidence"], r.elsewhere.rows.map(row => [
+    out.append(r.elsewhere.rows.length ? h("div", { class: "tablewrap" }, table(null, ["Commander", "Matching decks", "Play rate", "Win rate (matching / rest / difference)", "Evidence"], r.elsewhere.rows.map(row => [
       row.label, figure(`${row.matching_decks} of ${row.field_decks}`, "counted"), row.play_rate === null ? na("no decks") : pct(row.play_rate),
       h("span", {}, ratePct(row.win_rate.matching, "games"), " / ", ratePct(row.win_rate.rest, "games"), " / ", row.win_rate.difference.value === null ? na(row.win_rate.difference.reason) : `${signed(row.win_rate.difference.value * 100)} points`),
-      row.evidence || na("none")])) : h("p", {}, na("no other commander holds this package")));
+      row.evidence || na("none")]))) : h("p", {}, na("no other commander holds this package")));
     out.append(h("p", { class: "muted" }, r.credits.join(". ")));
     return out;
   }
@@ -122,6 +122,9 @@
       event.preventDefault();
       const q = new URLSearchParams();
       inputs.map(i => i.value.trim()).filter(Boolean).forEach(x => q.append("c", x));
+      if (App.filters.since_days === null) q.set("all_time", "1");
+      else q.set("since_days", String(App.filters.since_days));
+      if (App.filters.min_players) q.set("min_players", String(App.filters.min_players));
       location.hash = `#/threat?${q}`;
       if (location.hash === `#/threat?${q}`) App.route();
     };
@@ -169,23 +172,44 @@
     out.append(t.win_conditions_reason ? h("p", {}, na(t.win_conditions_reason)) : t.win_conditions.length ? table(null, ["Win condition", "Combos", "Decks"], t.win_conditions.map(w => [w.feature, figure(String(w.combos), "counted"), figure(String(w.decks), "counted")])) : h("p", {}, na("no win conditions")));
     const c = t.combos;
     out.append(h("h3", {}, "Combos played"), h("p", { class: "muted" }, c.reading));
-    if (c.reason) { out.append(h("p", { class: "note" }, na(c.reason))); return out; }
+    if (c.reason) { out.append(h("p", { class: "note" }, na(`combo cache unavailable: ${c.reason}`))); return out; }
     out.append(h("p", {}, `${c.counts.played} played of ${c.counts.combos} known combos; ${c.counts.unplayed} not played`, kindTag("counted")));
-    const rows = c.rows.map(row => [row.cards.join(" + "), figure(`${row.matching_decks} of ${row.field_decks}`, "counted", `${row.evidence} evidence`),
-      row.play_rate === null ? na("no decks") : pct(row.play_rate), row.win_rate ? ratePct(row.win_rate.matching, "games") : na("no figure"), row.produces.join("; ")]);
-    const head = ["Combo", "Decks playing it", "Play rate", "Win rate with it", "Produces"];
-    out.append(table(null, head, rows.slice(0, 15)));
-    if (rows.length > 15) {
-      const more = h("details", {}, h("summary", {}, `Show the other ${rows.length - 15} played combos`), table(null, head, rows.slice(15)));
-      out.append(more);
-    }
+    const basics = new Set(["Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"]);
+    const packageHref = cards => {
+      const q = new URLSearchParams({ commander: t.commander });
+      const commanders = new Set((t.commanders || [t.commander]).map(name => name.split(" // ")[0].trim()));
+      cards.map(name => name.split(" // ")[0].trim()).filter(name => name && !basics.has(name) && !commanders.has(name)).forEach(name => q.append("include", name));
+      if (App.filters.since_days === null) q.set("all_time", "1");
+      else q.set("since_days", String(App.filters.since_days));
+      if (App.filters.min_players) q.set("min_players", String(App.filters.min_players));
+      return `#/package?${q}`;
+    };
+    const detail = row => {
+      const win = row.win_rate && row.win_rate.difference;
+      const cut = row.conversion_score && row.conversion_score.difference;
+      return h("details", { class: "combo-detail" },
+        h("summary", {}, row.cards.join(" + ")),
+        h("p", {}, `Decks playing it: `, figure(`${row.matching_decks} of ${row.field_decks}`, "counted", `${row.players} players, ${row.evidence} evidence`)),
+        h("p", {}, "Win difference matching vs rest: ", win && win.value !== null ? figure(`${signed(win.value * 100)} percentage points`, "estimate", "", interval(win.low, win.high, v => `${signed(v * 100)} points`)) : na((win && win.reason) || "not available")),
+        h("p", {}, "Conversion-score difference matching vs rest: ", cut && cut.value !== null ? figure(`${signed(cut.value)} score points`, "estimate") : na((cut && cut.reason) || "not available")),
+        h("p", {}, "Steps: ", Array.isArray(row.steps) ? (row.steps.join(" ") || "n/a (none listed)") : (row.steps || "n/a (none listed)")),
+        h("p", {}, "Prerequisites: ", Array.isArray(row.prerequisites) ? (row.prerequisites.join(" ") || "n/a (none listed)") : (row.prerequisites || "n/a (none listed)")),
+        h("p", { class: "muted" }, "Source: Commander Spellbook. Prevalence is counted; differences are estimates, associated with the line, not a matchup forecast."),
+        row.templates && row.templates.length ? h("p", { class: "note" }, `Templates, not tracked as named cards: ${row.templates.join(", ")}`) : "",
+        row.untracked && row.untracked.length ? h("p", { class: "note" }, `Untracked basics: ${row.untracked.join(", ")}`) : "",
+        row.note ? h("p", { class: "note" }, row.note) : "",
+        h("p", {}, h("a", { href: packageHref(row.cards) }, "Analyze as package")));
+    };
+    const rows = c.rows.map(detail);
+    out.append(...rows.slice(0, 15));
+    if (rows.length > 15) out.append(h("details", {}, h("summary", {}, `Show the other ${rows.length - 15} played combos`), ...rows.slice(15)));
     return out;
   }
 
   function sharedPanel(shared) {
     const out = h("div", {}, h("h2", {}, "Shared combos"));
     if (!shared.length) return h("div", {}, h("h2", {}, "Shared combos"), h("p", {}, na("no combo is played by two or more commanders of the pod")));
-    out.append(table(null, ["Combo", "Played by"], shared.map(s => [h("a", { href: s.spellbook_url, target: "_blank", rel: "noopener" }, s.cards.join(" + ")),
+    out.append(table(null, ["Combo", "Played by"], shared.map(s => [h("span", {}, s.cards.join(" + "), " ", h("a", { href: s.spellbook_url, target: "_blank", rel: "noopener" }, "Spellbook")),
       h("ul", { class: "plain" }, s.commanders.map(c => h("li", {}, `${c.commander}: ${c.matching_decks} of ${c.field_decks} decks`, c.play_rate === null ? "" : ` (${pct(c.play_rate)}, counted)`)))])));
     return out;
   }
