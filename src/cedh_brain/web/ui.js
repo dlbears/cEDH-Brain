@@ -52,6 +52,29 @@ const App = (() => {
     if (app.filters.min_players) parts.push(`min_players=${app.filters.min_players}`);
     return parts.join("&");
   }
+
+  function applyFiltersFromQuery(query) {
+    if (query.has("all_time")) app.filters.since_days = null;
+    else if (query.has("since_days") && Number.isInteger(Number(query.get("since_days")))) app.filters.since_days = Number(query.get("since_days"));
+    if (query.has("min_players")) {
+      const value = query.get("min_players");
+      app.filters.min_players = !value || value === "null" ? null : Number(value);
+    }
+    localStorage.setItem("cedh.filters", JSON.stringify(app.filters));
+  }
+
+  function writeFiltersIntoHash() {
+    const raw = location.hash.replace(/^#/, "") || "/";
+    const [path, queryText = ""] = raw.split("?");
+    const query = new URLSearchParams(queryText);
+    query.delete("since_days"); query.delete("all_time"); query.delete("min_players");
+    if (app.filters.since_days === null) query.set("all_time", "1");
+    else query.set("since_days", String(app.filters.since_days));
+    if (app.filters.min_players) query.set("min_players", String(app.filters.min_players));
+    const next = `#${path}?${query}`;
+    if (location.hash !== next) location.hash = next;
+    else route();
+  }
   const enc = encodeURIComponent;
 
   function loadFilters() {
@@ -116,7 +139,7 @@ const App = (() => {
 
   /* ---- the top bar: filled from the latest analysis response ---- */
   const WINDOWS = [[30, "30 days"], [90, "90 days"], [180, "180 days"], [365, "365 days"], [null, "all time"]];
-  const SIZES = [[null, "any size"], [16, "16+ players"], [30, "30+ players"], [50, "50+ players"], [100, "100+ players"]];
+  const SIZES = [[null, "any size"], [16, "16+ players"], [30, "30+ players"], [50, "50+ players"], [100, "100+ players"], [250, "250+ players"]];
 
   function filterControls(style = "compact") {
     const windows = WINDOWS.some(([value]) => value === app.filters.since_days) ? WINDOWS : [...WINDOWS, [app.filters.since_days, `${app.filters.since_days} days`]].sort((a, b) => (a[0] === null) - (b[0] === null) || a[0] - b[0]);
@@ -133,7 +156,7 @@ const App = (() => {
         min_players: sizeSelect.value === "null" ? null : Number(sizeSelect.value),
       };
       localStorage.setItem("cedh.filters", JSON.stringify(app.filters));
-      route();
+      writeFiltersIntoHash();
     };
     windowSelect.onchange = changed; sizeSelect.onchange = changed;
     if (style === "dashboard") return [h("span", { class: "select-inline" }, "from ", windowSelect), h("span", { class: "select-inline" }, "in ", sizeSelect)];
@@ -156,7 +179,7 @@ const App = (() => {
       }
       const w = prov.window || {};
       items.push(h("span", { class: "item", id: "bar-data" }, h("b", {}, "Data "),
-        `TopDeck.gg snapshot of ${plural(prov.snapshot.tournaments, "tournament")}, ${prov.snapshot.span.start} to ${prov.snapshot.span.end}, saved ${new Date(prov.snapshot.mtime * 1000).toISOString().slice(0, 10)}`));
+        `${(prov.credits && prov.credits[0]) || prov.snapshot.credit || "tournament data"} · ${plural(prov.snapshot.tournaments, "tournament")}, last event ${prov.snapshot.span.end || "n/a (undated)"}, import time ${prov.snapshot.import_time || "n/a (import time unknown)"}`));
       items.push(h("span", { class: "item", id: "bar-window" }, h("b", {}, "Window "),
         w.start ? `${w.start} to ${w.end}, ${plural(w.tournaments, "tournament")}` : "no tournaments in the window",
         prov.filters.all_time ? " (all time)" : ` (last ${prov.filters.since_days} days)`,
@@ -168,7 +191,7 @@ const App = (() => {
     } else if (app.summary) {
       const s = app.summary;
       items.push(h("span", { class: "item", id: "bar-data" }, h("b", {}, "Data "),
-        s.span ? `TopDeck.gg snapshot of ${plural(s.tournaments, "tournament")}, ${new Date(s.span[0] * 1000).toISOString().slice(0, 10)} to ${new Date(s.span[1] * 1000).toISOString().slice(0, 10)}` : "no tournaments saved yet"));
+        s.span ? `${s.credit || "tournament data"} · ${plural(s.tournaments, "tournament")}, ${new Date(s.span[0] * 1000).toISOString().slice(0, 10)} to ${new Date(s.span[1] * 1000).toISOString().slice(0, 10)}` : "no tournaments saved yet"));
     }
     items.push(...filterControls());
     if (prov && prov.small_sample) items.push(h("span", { class: "warn", id: "bar-small" }, "Small sample: a field under 30 decks, so read every figure as a rough estimate."));
@@ -190,6 +213,7 @@ const App = (() => {
   async function route() {
     const token = ++routeToken;
     const { parts, query } = parseHash();
+    if (query.has("since_days") || query.has("all_time") || query.has("min_players")) applyFiltersFromQuery(query);
     const name = parts[0] || "load";
     const screen = app.screens[name] || app.screens.missing;
     document.querySelectorAll("#nav a").forEach(a => {
@@ -306,7 +330,13 @@ const App = (() => {
       const config = await get("/api/config");
       if (localStorage.getItem("cedh.filters") === null) app.filters = { ...app.filters, since_days: config.default_window_days };
     } catch (error) { /* the built-in default stays */ }
-    try { app.summary = await get("/api/summary"); } catch (error) { /* the bar shows what it can */ }
+    try { app.summary = await get(`/api/summary?${filterQuery()}`); } catch (error) { /* the bar shows what it can */ }
+    try {
+      const credits = document.getElementById("credits");
+      if (credits && app.summary && app.summary.credit) {
+        credits.replaceChildren(h("p", {}, `${app.summary.credit}. Card data from Scryfall. Combos from Commander Spellbook. Everything on this page is computed on this computer; "associated with" never means "caused by".`));
+      }
+    } catch (error) { /* the built-in footer stays */ }
     window.addEventListener("hashchange", route);
     route();
   }

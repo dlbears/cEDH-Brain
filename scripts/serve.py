@@ -23,18 +23,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data", type=Path, default=None, help="the data folder for decks, suggestions and caches (default: the project's)")
     window = parser.add_mutually_exclusive_group()
-    window.add_argument("--window-days", type=positive_int, default=180, help="the window the page starts with, before the newest tournament")
+    window.add_argument("--window-days", type=positive_int, default=None, help="the window the page starts with, before the newest tournament (default 180)")
     window.add_argument("--all-time", action="store_true", help="start the page with no window: every saved tournament")
-    parser.add_argument("--since-days", type=positive_int, help="only show tournaments from the last N days in the commander lookup")
+    parser.add_argument("--since-days", type=positive_int, help="same starting window as --window-days; refused when the two disagree")
     args = parser.parse_args(argv)
+    if args.since_days is not None and args.window_days is not None and args.since_days != args.window_days:
+        parser.error("--since-days and --window-days must name the same starting window")
+    if args.all_time and args.since_days is not None:
+        parser.error("--since-days and --all-time exclude each other")
+    window_days = None if args.all_time else (args.window_days if args.window_days is not None else (args.since_days if args.since_days is not None else 180))
     folder = args.data if args.data is not None else data_dir()
     path = resolve_snapshot(args.snapshot, folder)
     message = missing_snapshot(path)
     if message:
         print(message, file=sys.stderr)
         return 1
-    workspace = Workspace(path, folder, default_window_days=None if args.all_time else args.window_days)
-    server = create_server(path, args.port, since_days=args.since_days, workspace=workspace)
+    workspace = Workspace(path, folder, default_window_days=window_days)
+    server = create_server(path, args.port, workspace=workspace)
     host, port = server.server_address
     print(f"serving at http://{host}:{port} from {path}", flush=True)
     print(f"data folder: {folder}", flush=True)

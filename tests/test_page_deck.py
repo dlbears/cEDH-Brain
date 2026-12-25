@@ -33,7 +33,7 @@ def test_a_pasted_list_shows_the_bar_and_every_section(page):
     bar = page.inner_text("#bar")
     assert KINNAN in page.inner_text("#bar-commander")
     assert "unsaved preview (read-only)" in page.inner_text("#bar-deck")
-    assert re.search(r"TopDeck.gg snapshot of 290 tournaments, 2026-06-13 to 2026-12-09, saved \d{4}-\d\d-\d\d", bar)
+    assert re.search(r"Data provided by TopDeck.gg · 290 tournaments, last event 2026-12-09, import time n/a \(import time unknown\)", bar)
     assert re.search(r"2026-\d\d-\d\d to 2026-12-09, \d+ tournaments \(last 180 days\)", page.inner_text("#bar-window"))
     assert "289 decks (counted)" in bar
     for key in SECTIONS:

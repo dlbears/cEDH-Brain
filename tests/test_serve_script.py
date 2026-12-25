@@ -67,6 +67,14 @@ def test_the_data_folder_defaults_to_the_projects(stub, monkeypatch, tmp_path, c
     assert stub["workspace"].data_dir == tmp_path / "data"
 
 
+def test_since_days_sets_the_same_starting_window_and_disagreement_is_refused(stub, tmp_path, capsys):
+    serve.main(["--data", str(tmp_path / "data"), "--since-days", "90"])
+    assert stub["workspace"].default_window_days == 90
+    with pytest.raises(SystemExit):
+        serve.main(["--data", str(tmp_path / "data"), "--window-days", "30", "--since-days", "90"])
+    assert "same starting window" in capsys.readouterr().err
+
+
 def test_a_window_and_all_time_exclude_each_other(stub, tmp_path, capsys):
     with pytest.raises(SystemExit):
         serve.main(["--data", str(tmp_path / "data"), "--window-days", "30", "--all-time"])

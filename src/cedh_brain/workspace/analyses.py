@@ -25,6 +25,7 @@ from cedh_brain.charts.data import composition_curve, composition_type_bars, rat
 from cedh_brain.field.summary import summarize_commanders
 from cedh_brain.field.threat import MAX_COMMANDERS, threat_analysis
 from cedh_brain.importers.spellbook import ImportFailed
+from cedh_brain.page import gap_with_samples
 from cedh_brain.snapshot import Snapshot
 from cedh_brain.workspace.errors import bad_input, data_source_failed, not_found, unloadable
 from cedh_brain.workspace.refs import Filters
@@ -54,6 +55,10 @@ def provenance(
             "tournaments": len(snapshot.tournaments()),
             "span": {"start": day_text(span[0] if span else None), "end": day_text(span[1] if span else None)},
             "mtime": snapshot_mtime(Path(snapshot.path)),
+            "revision": snapshot_revision(Path(snapshot.path)),
+            "credit": snapshot.credit,
+            "import_time": None,
+            "import_time_reason": "import time unknown",
         },
         "window": {
             "start": day_text(window[0] if window else None),
@@ -74,6 +79,26 @@ def snapshot_mtime(path: Path) -> float | None:
         return path.stat().st_mtime
     except OSError:
         return None
+
+
+def snapshot_revision(path: Path) -> str:
+    """A digest of every file the snapshot reads: the main file, day files and the cut overlay.
+
+    File modification time is part of the digest so a replacement is noticed; it is not a freshness claim.
+    """
+    import hashlib
+
+    from cedh_brain.config import tournament_bundle
+
+    files = tournament_bundle(path) if path.suffix == ".duckdb" else [path]
+    parts = []
+    for file in files:
+        try:
+            stat = file.stat()
+            parts.append(f"{file.name}:{stat.st_mtime}:{stat.st_size}")
+        except OSError:
+            parts.append(f"{file.name}:missing")
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
 def card_dict(data: CardData | None, name: str) -> dict[str, Any]:
@@ -377,6 +402,7 @@ def summary_payload(
         "best_lists": [item.to_dict() for item in best_lists(
             snapshot, commanders, since_days=filters.since_days, min_players=filters.min_players
         )],
+        "selection_gap": gap_with_samples(windowed(snapshot, filters.since_days, filters.min_players)),
     }
 
 

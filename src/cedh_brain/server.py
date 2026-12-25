@@ -8,9 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from cedh_brain.page import commander_data, summary_data
-from cedh_brain.snapshot import Snapshot
 from cedh_brain.workspace.api import Api, to_api_error
+from cedh_brain.workspace.refs import Query, filters_from
 from cedh_brain.workspace.errors import (
     ApiError,
     bad_input,
@@ -28,8 +27,6 @@ MAX_BODY_BYTES = 1 << 20
 LOOPBACK = "127.0.0.1"
 
 class Handler(BaseHTTPRequestHandler):
-    snapshot: Snapshot
-    summary: dict
     api: Api
     allowed_hosts: frozenset[str]
 
@@ -141,11 +138,13 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _summary(self, query: str) -> object:
-        return self.summary
+        parsed = Query(query, self.api.workspace.default_window_days)
+        return self.api.workspace.legacy_summary(filters_from(parsed))
 
     def _commander(self, query: str) -> object:
-        name = urllib.parse.parse_qs(query).get("name", [""])[0]
-        return commander_data(self.snapshot, name)
+        parsed = Query(query, self.api.workspace.default_window_days)
+        name = parsed.one("name") or ""
+        return self.api.workspace.legacy_commander(name, filters_from(parsed))
 
 
 PLAN_TWO = {"/api/summary": Handler._summary, "/api/commander": Handler._commander}
@@ -163,18 +162,19 @@ def create_server(
     snapshot_path: Path, port: int = 0, since_days: int | None = None, *, workspace: Workspace | None = None
 ) -> ThreadingHTTPServer:
     """A server on 127.0.0.1 over the snapshot; ``workspace`` carries the saved decks and the analyses."""
-    workspace = workspace if workspace is not None else Workspace(snapshot_path)
-    snapshot = workspace.snapshot()
-    if since_days is not None:
-        snapshot = snapshot.last_days(since_days)
+    if workspace is None:
+        workspace = Workspace(
+            snapshot_path,
+            default_window_days=since_days if since_days is not None else 180,
+        )
+    elif since_days is not None:
+        workspace.default_window_days = since_days
     server = LocalServer((LOOPBACK, port), Handler)
     bound = server.server_address[1]
     handler = type(
         "Bound",
         (Handler,),
         {
-            "snapshot": snapshot,
-            "summary": summary_data(snapshot),
             "api": Api(workspace),
             "allowed_hosts": frozenset({f"{LOOPBACK}:{bound}", f"localhost:{bound}"}),
         },

@@ -122,25 +122,16 @@ def test_commander_data_matches_the_front_face_of_the_requested_name(tmp_path):
     assert data["entries"] == 30
 
 
-def test_two_summary_requests_compute_the_summary_once(tmp_path, monkeypatch):
-    from cedh_brain import server as server_module
-
-    calls = []
-    real = server_module.summary_data
-
-    def counting(snapshot):
-        calls.append(1)
-        return real(snapshot)
-
-    monkeypatch.setattr(server_module, "summary_data", counting)
+def test_two_summary_requests_share_one_revision(tmp_path):
     server = create_server(snapshot_at(tmp_path), 0)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
         base = f"http://127.0.0.1:{server.server_address[1]}"
-        urllib.request.urlopen(base + "/api/summary").read()
-        urllib.request.urlopen(base + "/api/summary").read()
-        assert len(calls) == 1
+        first = json.loads(urllib.request.urlopen(base + "/api/summary").read())
+        second = json.loads(urllib.request.urlopen(base + "/api/summary").read())
+        assert first["revision"] and first["revision"] == second["revision"]
+        assert first["tournaments"] == second["tournaments"] == 1
     finally:
         server.shutdown()
         server.server_close()
