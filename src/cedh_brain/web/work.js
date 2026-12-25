@@ -57,7 +57,7 @@
         h("p", {}, h("a", { href: `#/deck/${enc(id)}` }, "Statistics of the saved deck"), " · ", h("a", { href: `#/suggestions/${enc(id)}` }, "Suggestions")),
         otherDrafts(id, base).length ? h("p", { class: "note" }, `There are unsaved changes made on older version ${otherDrafts(id, base).join(", ")}; they do not apply to version ${base}. `,
           h("button", { type: "button", onclick: () => { otherDrafts(id, base).forEach(b => localStorage.removeItem(draftKey(id, b))); render(); } }, "Discard them")) : "",
-        message, warningsBlock(), searchBlock(), deckBlock(), saveBlock(), versionsBlock());
+        message, warningsBlock(), searchBlock(), deckBlock(), trimBlock(), saveBlock(), versionsBlock());
     }
 
     function warningsBlock() {
@@ -112,6 +112,38 @@
         ])) : h("p", { class: "muted" }, "Empty."));
       }
       return out;
+    }
+
+    function trimBlock() {
+      const locked = h("textarea", { id: "trim-locked", rows: 3, "aria-label": "Cards and combo pieces to lock, one per line" });
+      const floors = h("input", { type: "text", id: "trim-floors", placeholder: "ramp:8, interaction:10", "aria-label": "Role floors" });
+      const result = h("div", { id: "trim-result" });
+      const form = h("form", { id: "trim-form" },
+        h("p", { class: "muted" }, "Preview a trim of a 101–150 card pool to 100. Locks and role floors are kept. Nothing is saved until you save a version."),
+        h("label", {}, "Locked cards", locked), h("label", {}, "Role floors", floors),
+        h("button", { type: "submit" }, "Preview trim"));
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const role_floors = {};
+        floors.value.split(",").map(part => part.trim()).filter(Boolean).forEach(part => {
+          const [role, value] = part.split(":");
+          if (role && value) role_floors[role.trim()] = Number(value);
+        });
+        try {
+          const preview = await post("/api/trim-preview", {
+            deck: state.deck,
+            locked: locked.value.split("\n").map(line => line.trim()).filter(Boolean),
+            role_floors,
+          });
+          result.replaceChildren(
+            h("p", {}, preview.reason ? preview.reason : `Preview removes ${preview.removed.join(", ") || "nothing"} and leaves ${preview.cards} cards.`),
+            h("p", { class: "muted" }, "The saved deck is unchanged until you apply this draft and save a version."),
+            preview.reason ? "" : h("button", { type: "button", id: "trim-apply", onclick: () => {
+              state.deck = preview.deck; state.dirty = true; persist(); render();
+            } }, "Use this preview as the unsaved draft"));
+        } catch (error) { result.replaceChildren(errorBox(error)); }
+      };
+      return h("section", { class: "block" }, h("h2", {}, "Trim and swap tray"), form, result);
     }
 
     function saveBlock() {

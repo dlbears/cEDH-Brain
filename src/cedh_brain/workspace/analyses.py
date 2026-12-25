@@ -12,6 +12,7 @@ from typing import Any, Callable
 from cedh_brain.cards.store import CardData, CardDataError, CardStore
 from cedh_brain.commanders import commander_label, commander_names, commander_set
 from cedh_brain.deck import CardEntry, Deck
+from cedh_brain.deckstats.playable import playable_sources
 from cedh_brain.deckstats.report import deck_report_of
 from cedh_brain.field.deck_combos import deck_combos, deck_combos_dict, load_deck_combos
 from cedh_brain.field.deck_compare import compare_decks, resolve_deck
@@ -207,6 +208,7 @@ def stats_payload(
         ),
         **report.to_dict(),
         "cards": [_card_row(resolved) for resolved in (*report.resolved.commanders, *report.resolved.cards)],
+        "playable": playable_sources(report.resolved),
     }
 
 

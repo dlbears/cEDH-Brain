@@ -99,6 +99,28 @@ def _card(ws: Workspace, params, query, body) -> Any:
     return ws.card(ref_from(query), filters_from(query), name)
 
 
+def _trim_preview(ws: Workspace, params, query, body) -> Any:
+    from cedh_brain.cards.resolve import resolve_deck
+    from cedh_brain.deckstats.trim import trim_preview
+    from cedh_brain.store.codec import deck_to_dict
+    from cedh_brain.workspace.preview import deck_from_body
+
+    deck = deck_from_body(body.get("deck"))
+    locked = tuple(body.get("locked") or ())
+    floors = body.get("role_floors") or {}
+    result = trim_preview(resolve_deck(deck, ws.store), locked=locked, role_floors=floors)
+    preview = result["deck"]
+    return {
+        "removed": result["removed"],
+        "reason": result["reason"],
+        "roles": result["roles"],
+        "basis": result["basis"],
+        "cards": preview.card_count(),
+        "deck": deck_to_dict(preview),
+        "saved": False,
+    }
+
+
 def _search(ws: Workspace, params, query, body) -> Any:
     return ws.search(ref_from(query), filters_from(query), query.one("q") or "")
 
@@ -146,6 +168,7 @@ ROUTES: list[tuple[str, str, Handler, int]] = [
         200,
     ),
     ("POST", r"/api/edit-preview", lambda ws, p, q, b: ws.preview_edit(b.get("deck"), b.get("operation")), 200),
+    ("POST", r"/api/trim-preview", _trim_preview, 200),
     ("GET", r"/api/search", _search, 200),
     ("GET", r"/api/analysis/summary", lambda ws, p, q, b: ws.summary(ref_from(q), filters_from(q)), 200),
     ("GET", r"/api/analysis/ratings", lambda ws, p, q, b: ws.ratings(ref_from(q), filters_from(q)), 200),
