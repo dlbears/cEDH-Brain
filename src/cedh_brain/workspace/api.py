@@ -99,6 +99,22 @@ def _card(ws: Workspace, params, query, body) -> Any:
     return ws.card(ref_from(query), filters_from(query), name)
 
 
+def _casting_lab(ws: Workspace, params, query, body) -> Any:
+    from cedh_brain.cards.resolve import resolve_deck
+    from cedh_brain.deckstats.casting import run_trials
+    from cedh_brain.workspace.preview import deck_from_body
+
+    deck = deck_from_body(body.get("deck"))
+    seed = body.get("seed", 1)
+    trials = body.get("trials", 2000)
+    mulligan = body.get("mulligan", True)
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise bad_input("seed must be a whole number")
+    if not isinstance(trials, int) or isinstance(trials, bool) or trials < 1 or trials > 20000:
+        raise bad_input("trials must be a whole number from 1 to 20000")
+    return run_trials(resolve_deck(deck, ws.store), seed=seed, trials=trials, mulligan=bool(mulligan))
+
+
 def _trim_preview(ws: Workspace, params, query, body) -> Any:
     from cedh_brain.cards.resolve import resolve_deck
     from cedh_brain.deckstats.trim import trim_preview
@@ -169,6 +185,7 @@ ROUTES: list[tuple[str, str, Handler, int]] = [
     ),
     ("POST", r"/api/edit-preview", lambda ws, p, q, b: ws.preview_edit(b.get("deck"), b.get("operation")), 200),
     ("POST", r"/api/trim-preview", _trim_preview, 200),
+    ("POST", r"/api/casting-lab", _casting_lab, 200),
     ("GET", r"/api/search", _search, 200),
     ("GET", r"/api/analysis/summary", lambda ws, p, q, b: ws.summary(ref_from(q), filters_from(q)), 200),
     ("GET", r"/api/analysis/ratings", lambda ws, p, q, b: ws.ratings(ref_from(q), filters_from(q)), 200),

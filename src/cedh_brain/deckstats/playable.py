@@ -72,7 +72,7 @@ def playable_sources(deck: ResolvedDeck) -> dict:
                 rows.append(SourceRow(name, "fetch_depleted", (), quantity, "no legal fetch target in this list"))
             continue
         colors = tuple(c for c in data.produced_mana if c in COLORS)
-        if not colors and not data.is_land:
+        if not colors and not data.is_land and not data.produced_mana:
             continue
         text = data.oracle_text or ""
         if RESTRICTED.search(text):
