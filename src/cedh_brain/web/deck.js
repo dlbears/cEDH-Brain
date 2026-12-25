@@ -16,7 +16,7 @@
 
   function sliceTable(slices) {
     if (!slices || slices.reason) return h("p", {}, na((slices && slices.reason) || "no dated deck of this commander"));
-    return h("div", { class: "tablewrap" }, table("30-day slices. Counts are counted. Rates are plain ratios, with no interval.", ["From", "To", "Decks", "Win rate", "Draw rate", "Meta share"],
+    return h("div", { class: "tablewrap" }, table("30-day trend bins counted back from the newest dated field deck, not from the window anchor. Counts are counted. Rates are plain ratios, with no interval.", ["From", "To", "Decks", "Win rate", "Draw rate", "Meta share"],
       slices.slices.map(s => [
         s.from, s.to, figure(String(s.decks), "counted", `${s.games} games`),
         fractionFigure(s.win_rate, "no games in this slice"),
@@ -25,9 +25,16 @@
       ])));
   }
 
+  function gapNote(gap) {
+    if (!gap) return h("p", { class: "muted", id: "dash-gap" }, "Selection gap: n/a (no covered entries in a tournament with a known cut).");
+    return h("p", { class: "muted", id: "dash-gap" },
+      `Selection gap (estimate, a warning about missing lists, not a correction): covered conversion ${gap["covered conversion"]}%, all entries ${gap["all entries conversion"]}% (${gap["covered entries"]} covered of ${gap["all entries"]} entries with a known cut).`);
+  }
+
   function coverageFigure(cov) {
     if (!cov) return na("no window");
-    const text = `${cov.tournaments} tournaments, ${cov.entries} entries, ${cov.commander_entries} naming this commander, ${cov.complete_decks} complete decks, ${cov.known_cut_tournaments} with a known top cut`;
+    const cuts = `${cov.positive_cut_tournaments ?? cov.known_cut_tournaments} positive cuts, ${cov.zero_cut_tournaments ?? "n/a"} verified zero, ${cov.unknown_cut_tournaments ?? "n/a"} unknown`;
+    const text = `${cov.tournaments} tournaments, ${cov.entries} entries, ${cov.commander_entries} naming this commander (participation), ${cov.complete_decks} complete decks (list analysis), ${cuts}`;
     return figure(text, "exact", "a Swiss standing is not a top cut");
   }
 
@@ -109,7 +116,7 @@ function imagePlaceholder(c) {
     form.onsubmit = async event => {
       event.preventDefault();
       try {
-        const d = await get(`/api/commander?name=${enc(name.value)}`);
+        const d = await get(`/api/commander?name=${enc(name.value)}&${App.filterQuery()}`);
         result.replaceChildren();
         if (d === null) { result.append(h("p", {}, "No entries for that commander.")); return; }
         const sample = n => `sample ${n}`;
@@ -129,7 +136,7 @@ function imagePlaceholder(c) {
           d.cards.map(c => [c.name, figure(`${c.with} of ${c.of}`, "exact", `sample ${c.of}`)])));
       } catch (error) { result.replaceChildren(h("p", {}, "could not load data")); }
     };
-    return h("details", { class: "block" }, h("summary", {}, "Look up a commander in the whole snapshot"), form, result);
+    return h("details", { class: "block" }, h("summary", {}, "Look up a commander with the current window and size filters"), form, result);
   }
 
   /* ------------------------------------------------------------ screen 2: one deck */
@@ -248,7 +255,7 @@ function imagePlaceholder(c) {
         const c = s.commander;
         cmdRow.replaceChildren(
           metaShareCell(c), commanderWinCell(c), commanderDrawCell(c), conversionCell(c), gamesCell(c));
-        box.querySelector("#dash-coverage").replaceChildren(coverageFigure(c.coverage), matchNote(d));
+        box.querySelector("#dash-coverage").replaceChildren(coverageFigure(c.coverage), gapNote(s.selection_gap), matchNote(d));
         box.querySelector("#dash-slices").replaceChildren(sliceTable(c.slices));
       } else {
         deckRow.querySelector(".cell").replaceWith(deckRatingCell());

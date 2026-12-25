@@ -49,14 +49,24 @@ def gap_with_samples(snapshot: Snapshot) -> dict | None:
     return {**rates, "covered entries": len(covered), "all entries": len(known)}
 
 
-def summary_data(snapshot: Snapshot) -> dict:
+def summary_data(snapshot: Snapshot, *, revision: str | None = None) -> dict:
     deck_coverage = coverage(snapshot)
     deck_coverage["share"] = _rate(deck_coverage["share"])
+    tournaments = snapshot.tournaments()
+    span = snapshot.span()
     return {
-        "tournaments": len(snapshot.tournaments()),
-        "span": snapshot.span(),
+        "tournaments": len(tournaments),
+        "span": span,
         "coverage": deck_coverage,
         "selection gap": gap_with_samples(snapshot),
+        "credit": snapshot.credit,
+        "revision": revision,
+        "last event": None if span is None else span[1],
+        "import time": None,
+        "import time reason": "import time unknown",
+        "positive cut tournaments": sum(1 for tournament in tournaments if tournament.cut_known and tournament.top_cut),
+        "zero cut tournaments": sum(1 for tournament in tournaments if tournament.cut_known and not tournament.top_cut),
+        "unknown cut tournaments": sum(1 for tournament in tournaments if not tournament.cut_known),
     }
 
 
@@ -97,4 +107,19 @@ def commander_data(snapshot: Snapshot, commander: str | Iterable[str], limit: in
         "coverage": window_coverage(snapshot, commanders).to_dict(),
         "slices": commander_slices(snapshot, commanders).to_dict(),
         "cards": cards,
+        "populations": {
+            "participation": {
+                "label": "entries naming this exact commander set",
+                "entries": stats.entries,
+            },
+            "lists": {
+                "label": "complete 100-card entries",
+                "entries": len(complete),
+            },
+        },
+        "conversion rate population": "eligible entries in tournaments with a known top cut",
+        "conversion score population": "eligible entries in tournaments with a known top cut",
+        "win rate population": "recorded wins, draws and losses",
+        "draw rate population": "recorded wins, draws and losses",
+        "meta share population": "entries naming a commander",
     }

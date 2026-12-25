@@ -257,7 +257,7 @@ def test_the_threat_screen_reads_a_pod_in_tabs(page):
     page.wait_for_selector("#tabpanel-0 table")
     tabs = page.locator("[role=tab]")
     assert [t.inner_text() for t in tabs.all()] == [KINNAN, PAIR_LABEL, "Shared combos"]
-    assert "Share of the meta" in page.inner_text("#tabpanel-0") and page.locator("#tabpanel-1").is_hidden()
+    assert "Share of complete lists" in page.inner_text("#tabpanel-0") and page.locator("#tabpanel-1").is_hidden()
     page.locator("#tab-0").focus()
     page.keyboard.press("ArrowRight")
     assert page.locator("#tabpanel-1").is_visible() and page.locator("#tabpanel-0").is_hidden()

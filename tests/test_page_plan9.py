@@ -75,9 +75,9 @@ def test_the_dashboard_shows_all_eight_figures_with_their_labels(page):
     for expected in ["Deck Rating", "Win Rate Δ", "Conv. Δ", "Cards Analyzed", "Meta Share", "Cmdr Win Rate", "Draw Rate", "Conv. Score", "Total Games"]:
         assert expected in labels, expected
     coverage = page.locator("#dash-coverage").inner_text().casefold()
-    assert "exact" in coverage and "known top cut" in coverage
+    assert "exact" in coverage and "positive cuts" in coverage
     slices = page.locator("#dash-slices").inner_text().casefold()
-    assert "30-day slices" in slices or "no dated deck" in slices
+    assert "30-day trend bins" in slices or "30-day slices" in slices or "no dated deck" in slices
     assert page.locator("#dashboard .kind").count() >= 6, "the known figures name their basis; an n/a cell shows its reason instead"
     assert page.locator("#dashboard .sub").count() >= 6, "figures carry their sample or derivation"
 
@@ -92,7 +92,7 @@ def test_the_commander_lookup_prints_draw_rate_coverage_and_slices(page):
     assert "counted" in text
     assert "window coverage" in text
     assert "exact" in text
-    assert "30-day slices" in text or "no dated deck" in text
+    assert "30-day trend bins" in text or "30-day slices" in text or "no dated deck" in text
 
 
 def test_the_dashboard_shows_a_partner_pair_with_both_images(page):

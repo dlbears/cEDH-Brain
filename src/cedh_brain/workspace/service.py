@@ -125,25 +125,30 @@ class Workspace:
         self.previews = Previews()
         self.combo_cache = self.data_dir / COMBO_CACHE_DIR
         self._snapshot: Snapshot | None = None
-        self._mtime: float | None = None
+        self._revision: str | None = None
         self._snapshot_lock = threading.Lock()
         self._cache = ResultCache()
 
     # --- snapshot and cache ------------------------------------------------------------------
 
+    def revision(self) -> str:
+        return analyses.snapshot_revision(self.snapshot_path)
+
     def snapshot(self) -> Snapshot:
-        """The snapshot, reloaded when its file changes, so a refresh is picked up between requests."""
-        mtime = analyses.snapshot_mtime(self.snapshot_path)
+        """The snapshot, reloaded when the main file, day-file set or cut overlay changes."""
+        revision = self.revision()
         with self._snapshot_lock:
-            if self._snapshot is None or mtime != self._mtime:
+            if self._snapshot is None or revision != self._revision:
                 self._snapshot = Snapshot(self.snapshot_path)
-                self._mtime = mtime
+                self._revision = revision
+                self._cache.clear()
             return self._snapshot
 
     def _cached(self, kind: str, refs: tuple[DeckRef, ...], filters: Filters, inputs: Any, compute: Callable[[Snapshot], Any]) -> Any:
-        """A result keyed by what it depends on: the analysis, each pinned deck version, filters, snapshot file, inputs."""
-        key = (kind, tuple(ref.key() for ref in refs), filters.key(), analyses.snapshot_mtime(self.snapshot_path), repr(inputs))
-        return self._cache.get_or_compute(key, lambda: compute(self.snapshot()))
+        """A result keyed by what it depends on: the analysis, each pinned deck version, filters, snapshot revision, inputs."""
+        snapshot = self.snapshot()
+        key = (kind, tuple(ref.key() for ref in refs), filters.key(), self._revision, repr(inputs))
+        return self._cache.get_or_compute(key, lambda: compute(snapshot))
 
     # --- deck references ---------------------------------------------------------------------
 
@@ -322,6 +327,28 @@ class Workspace:
             "ratings", (pinned,), filters, None,
             lambda snapshot: analyses.ratings_payload(deck, origin, snapshot, self.store, self.combo_cache, self.fetch, filters),
         )
+
+    def legacy_summary(self, filters: Filters) -> dict[str, Any]:
+        from cedh_brain.field.field import windowed
+        from cedh_brain.page import summary_data
+
+        snapshot = windowed(self.snapshot(), filters.since_days, filters.min_players)
+        payload = summary_data(snapshot, revision=self.revision())
+        payload["filters"] = filters.to_dict()
+        return payload
+
+    def legacy_commander(self, name: str, filters: Filters) -> dict[str, Any] | None:
+        from cedh_brain.field.field import windowed
+        from cedh_brain.page import commander_data
+
+        snapshot = windowed(self.snapshot(), filters.since_days, filters.min_players)
+        payload = commander_data(snapshot, name)
+        if payload is None:
+            return None
+        payload["filters"] = filters.to_dict()
+        payload["revision"] = self.revision()
+        payload["credit"] = self.snapshot().credit
+        return payload
 
     def summary(self, ref: DeckRef, filters: Filters) -> dict[str, Any]:
         pinned, deck, origin = self.resolve(ref)

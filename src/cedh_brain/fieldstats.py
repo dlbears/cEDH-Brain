@@ -121,6 +121,9 @@ class WindowCoverage:
     commander_entries: int
     complete_decks: int
     known_cut_tournaments: int
+    positive_cut_tournaments: int = 0
+    zero_cut_tournaments: int = 0
+    unknown_cut_tournaments: int = 0
     basis: str = "exact"
 
     def to_dict(self) -> dict:
@@ -130,6 +133,9 @@ class WindowCoverage:
             "commander_entries": self.commander_entries,
             "complete_decks": self.complete_decks,
             "known_cut_tournaments": self.known_cut_tournaments,
+            "positive_cut_tournaments": self.positive_cut_tournaments,
+            "zero_cut_tournaments": self.zero_cut_tournaments,
+            "unknown_cut_tournaments": self.unknown_cut_tournaments,
             "basis": self.basis,
         }
 
@@ -138,12 +144,18 @@ def window_coverage(snapshot: Snapshot, commanders: Iterable[str]) -> WindowCove
     """The window's tournaments, entries, this commander's entries, complete decks, and known top cuts."""
     tournaments = snapshot.tournaments()
     entries = [standing for tournament in tournaments for standing in tournament.standings]
+    positive = sum(1 for tournament in tournaments if tournament.cut_known and tournament.top_cut)
+    zero = sum(1 for tournament in tournaments if tournament.cut_known and not tournament.top_cut)
+    unknown = sum(1 for tournament in tournaments if not tournament.cut_known)
     return WindowCoverage(
         tournaments=len(tournaments),
         entries=len(entries),
         commander_entries=len(commander_entries(snapshot, commanders)),
         complete_decks=sum(1 for standing in entries if is_complete(standing)),
-        known_cut_tournaments=sum(1 for tournament in tournaments if tournament.top_cut and tournament.cut_known),
+        known_cut_tournaments=positive,
+        positive_cut_tournaments=positive,
+        zero_cut_tournaments=zero,
+        unknown_cut_tournaments=unknown,
     )
 
 
