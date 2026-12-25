@@ -683,6 +683,15 @@ function imagePlaceholder(c) {
         k, figure(String(m.pips[k]), m.basis), m.pip_share[k] === null ? na("no colored pips") : figure(pct(m.pip_share[k]), m.basis),
         String(m.land_sources[k]), String(m.all_sources[k]), m.source_share[k] === null ? na("no sources") : pct(m.source_share[k])])));
       if (m.lands_without_production.length) body.push(h("p", { class: "muted" }, `Lands with no known mana: ${m.lands_without_production.join(", ")}`));
+      if (s.playable) {
+        const play = s.playable;
+        body.push(h("h3", {}, "Playable sources"), h("p", { class: "muted" }, play.note));
+        body.push(h("div", { class: "tablewrap" }, table(null, ["Card", "Kind", "Colors", "Copies", "Note"], play.rows.map(row => [row.name, row.kind, (row.colors || []).join("") || "—", String(row.quantity), row.note]))));
+        body.push(h("p", {}, "Five-color source counts: ", Object.entries(play.five_color).map(([k, v]) => `${k} ${v}`).join(", "),
+          ". Commander identity ", (play.commander_identity.colors || []).join("") || "n/a", ": ",
+          Object.entries(play.commander_identity.sources || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "n/a"));
+        if (play.unresolved.length) body.push(h("p", { class: "note" }, `Unresolved names: ${play.unresolved.join(", ")}`));
+      }
       const hd = s.hands;
       body.push(h("h3", {}, "Opening hands"), h("p", { class: "muted" }, hd.keepable_rule));
       if (hd.distribution) {
