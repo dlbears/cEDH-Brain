@@ -37,6 +37,8 @@ def _complete_rows(snapshot: Snapshot, commanders: Iterable[str]) -> list[dict]:
                 "started_at": tournament.started_at or 0,
                 "size": len(tournament.standings),
                 "wins": standing.wins if standing.wins is not None else -1,
+                "draws": standing.draws,
+                "losses": standing.losses,
                 "commanders": tuple(sorted(wanted)),
                 "cards": counts,
                 "names": frozenset(counts) - BASIC_LANDS - wanted,

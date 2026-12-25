@@ -392,6 +392,14 @@ class Workspace:
             ),
         )
 
+    def alternatives(self, filters: Filters, commanders: tuple[str, ...], *, build_label: str | None) -> dict[str, Any]:
+        return self._cached(
+            "alternatives", (), filters, (commanders, build_label),
+            lambda snapshot: analyses.alternatives_payload(
+                snapshot, filters, commanders, build_label=build_label, store=self.store
+            ),
+        )
+
     def draft(
         self,
         filters: Filters,

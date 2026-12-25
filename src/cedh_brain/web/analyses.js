@@ -1,7 +1,7 @@
 "use strict";
 /* The package, threat and comparison screens, and the start of the page. */
 (() => {
-  const { h, get, post, enc, na, pct, signed, figure, interval, rateFigure, table, errorBox, plural, kindTag } = App;
+  const { h, get, post, enc, na, pct, pts, signed, figure, interval, rateFigure, table, errorBox, plural, kindTag } = App;
 
   const lines = text => text.split("\n").map(x => x.trim()).filter(Boolean);
   const ratePct = (fig, noun) => (fig.value === null ? na(`no ${noun}`) : figure(pct(fig.value), "estimate", `${fig.numerator} of ${fig.denominator}`, interval(fig.low, fig.high, pct)));
@@ -490,6 +490,23 @@
         " · popularity baseline ", held.popularity.jaccard === undefined ? na(held.popularity.reason || "no held-out lists") : figure(held.popularity.jaccard.toFixed(2), "counted")),
       h("p", { class: "muted" }, held.note));
     if (report.unresolved && report.unresolved.length) body.push(h("p", { class: "note" }, `Unresolved evidence: ${report.unresolved.join(", ")}`));
+    const altParams = new URLSearchParams({ commander });
+    if (build) altParams.set("build", build);
+    const alternatives = await get(`/api/analysis/alternatives?${altParams}&${App.filterQuery()}`);
+    body.push(h("h2", {}, "Package alternatives"), h("p", { class: "muted" }, alternatives.note || alternatives.reason || ""));
+    if (!alternatives.proposals.length) body.push(h("p", { id: "alt-empty" }, na((alternatives.reason || "no exclusive packages").replace(/^n\/a \(|\)$/g, ""))));
+    alternatives.proposals.forEach((proposal, index) => {
+      const box = h("section", { class: "block", id: `alt-${index}` },
+        h("h3", {}, `Swap ${proposal.remove.join(", ")} for ${proposal.add.join(", ")}`),
+        proposal.supported ? h("p", {}, `Players ${proposal.left.players} vs ${proposal.right.players}. Pilot overlap ${proposal.pilot_overlap}.`) : h("p", {}, na((proposal.reason || "unsupported").replace(/^n\/a \(|\)$/g, ""))),
+        proposal.win_difference && proposal.win_difference.raw !== null && proposal.win_difference.raw !== undefined
+          ? h("p", {}, "Win difference raw ", figure(pts(proposal.win_difference.raw), "estimate", proposal.win_difference.sample),
+            " · shrunk ", proposal.win_difference.shrunk === null || proposal.win_difference.shrunk === undefined ? na((proposal.win_difference.reason || "not shrunk").replace(/^n\/a \(|\)$/g, "")) : figure(pts(proposal.win_difference.shrunk), "estimate"))
+          : "",
+        proposal.latest_per_pilot && proposal.latest_per_pilot.sign_reversal ? h("p", { class: "note" }, "Sign reversal under latest-list-per-pilot weighting.") : "",
+        proposal.preview ? h("p", {}, "Preview stays one unit and does not save. Revert restores the draft.") : "");
+      body.push(box);
+    });
     return h("div", { id: "draft-result" }, body);
   };
 
