@@ -92,6 +92,16 @@ def _meta_commander(ws: Workspace, params, query, body) -> Any:
     )
 
 
+def _alternatives(ws: Workspace, params, query, body) -> Any:
+    label = (query.one("commander") or "").strip()
+    if not label:
+        raise bad_input("commander is required")
+    commanders = tuple(sorted(commander_set(label)))
+    if not commanders:
+        raise bad_input("commander is empty: give a name, or a partner pair as 'A / B'")
+    return ws.alternatives(filters_from(query), commanders, build_label=query.one("build"))
+
+
 def _draft(ws: Workspace, params, query, body) -> Any:
     label = (query.one("commander") or "").strip()
     if not label:
@@ -223,6 +233,7 @@ ROUTES: list[tuple[str, str, Handler, int]] = [
     ("GET", r"/api/analysis/meta", lambda ws, p, q, b: ws.meta_index(filters_from(q), q.one("q") or "", q.whole("offset", minimum=0) or 0, q.one("sort") or "share"), 200),
     ("GET", r"/api/analysis/meta/commander", _meta_commander, 200),
     ("GET", r"/api/analysis/draft", _draft, 200),
+    ("GET", r"/api/analysis/alternatives", _alternatives, 200),
     (
         "GET",
         r"/api/analysis/compare",
