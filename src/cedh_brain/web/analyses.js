@@ -69,12 +69,22 @@
         stat("Inclusion Rate", p.share.value === null ? App.na("the field has no decks") : `${(p.share.value * 100).toFixed(1)}%`,
           p.share.value === null ? "" : "of this commander's decks", "counted"),
         stat("Win Rate", m.win_rate.matching.value === null ? App.na("no games with a known record") : `${(m.win_rate.matching.value * 100).toFixed(1)}%`,
-          winDelta.value === null ? winDelta.reason : `${App.signed(winDelta.value * 100)} points vs avg`, "estimate",
+          winDelta.value === null ? winDelta.reason : `${App.signed(winDelta.value * 100)} percentage points matching vs rest`, "estimate",
           App.interval(m.win_rate.matching.low, m.win_rate.matching.high, App.pct)),
         stat("Conv. Score", m.conversion_score.matching.value === null ? App.na("no entries with a known top cut") : m.conversion_score.matching.value.toFixed(0),
-          convDelta.value === null ? convDelta.reason : `${App.signed(convDelta.value)} vs avg`, "estimate",
+          convDelta.value === null ? convDelta.reason : `${App.signed(convDelta.value)} matching vs rest`, "estimate",
           App.interval(m.conversion_score.matching.low, m.conversion_score.matching.high, v => v.toFixed(0))))),
       h("p", { id: "package-filter" }, `Includes: ${f.include.join(", ") || "n/a (none named)"}; excludes: ${f.exclude.join(", ") || "none"}; any: ${f.any.join(", ") || "none"}${f.from_deck ? " (the include list is the deck's non-basic cards)" : ""}.`));
+    if (p.matching_decks === 0) {
+      const smaller = (f.include || []).slice(0, 1);
+      const q = new URLSearchParams();
+      if (r.commander) q.set("commander", r.commander);
+      smaller.forEach(card => q.append("include", card));
+      out.append(h("p", { class: "note", id: "zero-match" },
+        "No field deck holds every tracked nonbasic name in this package. That is a match count, not a performance of zero. ",
+        smaller.length ? h("a", { href: `#/package?${q}` }, "Analyse a smaller package") : "Name fewer include cards to compare a smaller package.",
+        " The field average stays separate from the matching-versus-rest difference."));
+    }
     out.append(h("h3", {}, "Decks that match"), table(null, ["Figure", "Value"], [
       ["Matching decks", figure(`${p.matching_decks} of ${p.field_decks}`, "counted", "decks of this commander in the window")],
       ["Share of the field's decks", p.share.value === null ? na("the field has no decks") : figure(pct(p.share.value), "counted")],
@@ -187,21 +197,24 @@
     const options = selected => [h("option", { value: "" }, "choose a saved deck"), ...listing.decks.map(d => h("option", { value: d.id, selected: selected && !selected.startsWith("preview:") ? selected === d.id : false }, `${d.name} (${d.commanders})`))];
 
     /* One slot: a saved deck, or a link or pasted list (which becomes a read-only preview). */
-    function slot(which, ref) {
+    function slot(which, ref, version) {
       const fromPreview = ref && ref.startsWith("preview:");
       const saved = h("select", { id: `c-${which}`, name: which }, options(fromPreview ? "" : ref));
       const text = h("textarea", { id: `c-${which}-text`, name: `${which}-text`, rows: 4,
         "aria-label": `Or a link or pasted list for the ${which === "first" ? "first" : "second"} deck`,
         placeholder: "a Moxfield, Archidekt or EDHTop16 link, or the list pasted as text" });
-      return { saved, text, ref };
+      const note = fromPreview
+        ? h("p", { class: "muted", id: `c-${which}-preview` }, "Using an unsaved preview.")
+        : version ? h("p", { class: "muted", id: `c-${which}-version` }, `Using saved version ${version}.`) : "";
+      return { saved, text, ref, version, note };
     }
-    const first = slot("first", query.get("first"));
-    const second = slot("second", query.get("second"));
+    const first = slot("first", query.get("first"), query.get("first_version"));
+    const second = slot("second", query.get("second"), query.get("second_version"));
 
     const form = h("form", { id: "compare-form" }, h("div", { class: "cols" },
-      h("div", { class: "card" }, h("h3", {}, "First deck"), h("label", {}, "A saved deck", first.saved),
+      h("div", { class: "card" }, h("h3", {}, "First deck"), first.note, h("label", {}, "A saved deck", first.saved),
         h("label", {}, "or a link / pasted list", first.text)),
-      h("div", { class: "card" }, h("h3", {}, "Second deck"), h("label", {}, "A saved deck", second.saved),
+      h("div", { class: "card" }, h("h3", {}, "Second deck"), second.note, h("label", {}, "A saved deck", second.saved),
         h("label", {}, "or a link / pasted list", second.text))),
       h("div", { class: "row" }, h("button", { type: "submit", class: "btn primary" }, "Compare")),
       h("p", { class: "muted" }, "A deck that is not saved shows as a read-only preview here; you can save it as your deck from the comparison."));
@@ -214,7 +227,9 @@
         sessionStorage.setItem(`cedh.preview.${preview.token}`, JSON.stringify(preview));
         return `preview:${preview.token}`;
       }
-      return slot.saved.value || "";
+      if (slot.saved.value) return slot.saved.value;
+      if (slot.ref && slot.ref.startsWith("preview:")) return slot.ref;
+      return "";
     }
 
     form.onsubmit = async event => {
@@ -227,6 +242,8 @@
           return;
         }
         const q = new URLSearchParams({ first: firstRef, second: secondRef });
+        if (firstRef === query.get("first") && query.get("first_version")) q.set("first_version", query.get("first_version"));
+        if (secondRef === query.get("second") && query.get("second_version")) q.set("second_version", query.get("second_version"));
         location.hash = `#/compare?${q}`;
         if (location.hash === `#/compare?${q}`) App.route();
       } catch (error) { message.replaceChildren(errorBox(error)); }
@@ -235,7 +252,10 @@
     const result = h("div", { id: "compare-result" });
     if (query.get("first") && query.get("second")) {
       try {
-        const report = await get(`/api/analysis/compare?first=${enc(query.get("first"))}&second=${enc(query.get("second"))}&${App.filterQuery()}`);
+        const q = new URLSearchParams({ first: query.get("first"), second: query.get("second") });
+        if (query.get("first_version")) q.set("first_version", query.get("first_version"));
+        if (query.get("second_version")) q.set("second_version", query.get("second_version"));
+        const report = await get(`/api/analysis/compare?${q}&${App.filterQuery()}`);
         App.setProvenance(report.provenance);
         result.append(compareReport(report, query.get("first"), query.get("second")));
       } catch (error) { result.append(errorBox(error)); }

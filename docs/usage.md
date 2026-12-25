@@ -50,8 +50,9 @@ when the image is missing), the commander name with its colour icons, and eight 
 (Deck Rating, Win Rate Δ, Conv. Δ, Cards Analyzed) and Commander stats (Meta Share, Cmdr Win Rate, Conv. Score, Total
 Games) — with the window and size selectors underneath, which change the dashboard and every other number together.
 Below it: cards by type with each card's play rate, rating word and win difference (long groups are shown twelve at a
-time first); the best tournament decklists of the commander, each of which can be opened read-only or taken into the
-compare screen; legality warnings (warned, never blocked); card ratings; four insight groups; the known combos (in the
+time first); reference lists of the commander — complete tournament lists ordered by event size, then wins, not by
+verified cut finishes — each of which can be opened read-only or compared with the list you are viewing; legality
+warnings (warned, never blocked); card ratings; four insight groups; the known combos (in the
 deck, one and two cards away, eight to a page, each card shown as a small picture you can click for its Oracle text and
 rules in a side panel); the deck against its field (the middle half of the field's decks marked on each bar and on the
 mana curve); mana and opening hands; and associations. Click any card for its image, Oracle text, rating line with

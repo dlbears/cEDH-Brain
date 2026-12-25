@@ -169,9 +169,9 @@ function imagePlaceholder(c) {
     const thumbCache = new Map();
     const root = h("div", { class: "deck-screen" });
     const dash = dashboard();
-    root.append(actions(), dash, App.sectionLinks([["cards", "Cards"], ["bestlists", "Top decklists"], ["legality", "Legality"], ["ratings", "Ratings"], ["insights", "Insights"], ["combos", "Combos"], ["composition", "Composition"], ["mana", "Mana and hands"], ["associations", "Associations"]]));
+    root.append(actions(), dash, App.sectionLinks([["cards", "Cards"], ["bestlists", "Reference lists"], ["legality", "Legality"], ["ratings", "Ratings"], ["insights", "Insights"], ["combos", "Combos"], ["composition", "Composition"], ["mana", "Mana and hands"], ["associations", "Associations"]]));
     const sections = {};
-    for (const [key, title] of [["cards", "Cards"], ["bestlists", "Top decklists"], ["legality", "Legality"], ["ratings", "Card ratings"], ["insights", "Insights"], ["combos", "Known combos"], ["composition", "Composition against the field"], ["mana", "Mana and opening hands"], ["associations", "Associations"]]) {
+    for (const [key, title] of [["cards", "Cards"], ["bestlists", "Reference lists"], ["legality", "Legality"], ["ratings", "Card ratings"], ["insights", "Insights"], ["combos", "Known combos"], ["composition", "Composition against the field"], ["mana", "Mana and opening hands"], ["associations", "Associations"]]) {
       sections[key] = h("section", { class: "block", id: `sec-${key}`, tabindex: "-1" }, h("h2", {}, title), h("p", { class: "muted" }, "Loading…"));
       root.append(sections[key]);
     }
@@ -242,13 +242,13 @@ function imagePlaceholder(c) {
         const d = s.deck || {};
         deckRow.replaceChildren(
           deckRatingCell(),
-          deltaCell("Win Rate Δ", d.win_rate && d.win_rate.difference, "vs commander average", v => App.signed(v * 100) + "%", d.matching_decks),
-          deltaCell("Conv. Δ", d.conversion_score && d.conversion_score.difference, "vs commander average", v => App.signed(v), d.matching_decks),
+          deltaCell("Win Rate Δ", d.win_rate && d.win_rate.difference, "matching vs rest", v => App.pts(v), d.matching_decks),
+          deltaCell("Conv. Δ", d.conversion_score && d.conversion_score.difference, "matching vs rest", v => App.signed(v), d.matching_decks),
           cardsAnalyzedCell());
         const c = s.commander;
         cmdRow.replaceChildren(
           metaShareCell(c), commanderWinCell(c), commanderDrawCell(c), conversionCell(c), gamesCell(c));
-        box.querySelector("#dash-coverage").replaceChildren(coverageFigure(c.coverage));
+        box.querySelector("#dash-coverage").replaceChildren(coverageFigure(c.coverage), matchNote(d));
         box.querySelector("#dash-slices").replaceChildren(sliceTable(c.slices));
       } else {
         deckRow.querySelector(".cell").replaceWith(deckRatingCell());
@@ -267,6 +267,31 @@ function imagePlaceholder(c) {
         h("div", { class: "label" }, "Deck Rating"),
         h("div", { class: "value" }, value, h("span", { class: "kind kind-counted" }, "counted")),
         h("div", { class: "sub" }, shareText, " — derived from the per-card ratings, not a composite score"));
+    }
+
+    function matchNote(d) {
+      const matching = d && d.matching_decks;
+      const field = d && d.field_decks;
+      const rule = "A match means a field deck holds every tracked nonbasic main-deck name. That count is not a predicted result for this exact list.";
+      if (matching === 0) {
+        const basics = new Set(["Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"]);
+        const names = [];
+        for (const entry of deck.cards) {
+          const name = entry.name.split(" // ")[0].trim();
+          if (!basics.has(name) && !names.includes(name)) names.push(name);
+          if (names.length === 2) break;
+        }
+        const q = new URLSearchParams();
+        const commander = (deck.commanders[0] && deck.commanders[0].name) || "";
+        if (commander) q.set("commander", commander);
+        names.forEach(name => q.append("include", name));
+        return h("p", { class: "note", id: "dash-match" },
+          `${rule} No field deck matched (${matching} of ${field}). `,
+          h("a", { href: `#/package?${q}` }, "Analyse a smaller package"),
+          " rather than reading this as zero performance.");
+      }
+      if (matching === null || matching === undefined) return h("p", { class: "muted", id: "dash-match" }, rule);
+      return h("p", { class: "muted", id: "dash-match" }, `${rule} ${matching} of ${field} field decks matched (counted).`);
     }
 
     function deltaCell(label, difference, sub, fmt, matching) {
@@ -441,17 +466,20 @@ function imagePlaceholder(c) {
       }
     }
 
-    /* ---- the commander's best tournament lists ---- */
+    /* ---- complete tournament lists of this commander, for opening or comparing ---- */
     function renderBestLists() {
       const lists = (data.summary && data.summary.best_lists) || [];
-      const body = [h("p", { class: "muted" }, "The best recorded results of this commander's tournaments, by the standings themselves (counted). Open one as a read-only preview, or take it into the compare screen.")];
+      const body = [h("p", { class: "muted" }, "Complete tournament lists of this commander, ordered by tournament size, then wins (counted). This is not a ranking of verified cut finishes. Open one as a read-only 100-card preview, or compare it with the list you are viewing.")];
       if (!lists.length) body.push(h("p", { class: "empty" }, na("no complete deck lists of this commander in the window")));
-      else body.append(h("div", { class: "tablewrap" }, table(null, ["Player", "Tournament", "Date", "Size", "Record", ""], lists.map(item => [
+      else body.push(h("div", { class: "tablewrap" }, table(null, ["Player", "Tournament", "Date", "Size", "Record", "Cut", ""], lists.map(item => [
         item.player || na("unknown player"),
         item.tournament,
         item.started || na("undated"),
         String(item.tournament_size),
-        item.record === null ? na("no record") : h("span", {}, item.record, item.cut ? h("span", { class: "cut" }, " · top cut") : ""),
+        item.record === null ? na("no record") : item.record,
+        item.cut === true ? h("span", { class: "cut" }, "verified cut")
+          : item.cut === false ? h("span", { class: "muted" }, "missed cut")
+            : h("span", { class: "muted" }, "cut unknown"),
         h("span", { class: "row" },
           h("button", { type: "button", class: "btn small open-list", onclick: () => useList(item, false) }, "Open"),
           h("button", { type: "button", class: "btn small compare-list", onclick: () => useList(item, true) }, "Compare")),
@@ -462,8 +490,16 @@ function imagePlaceholder(c) {
     async function useList(item, compare) {
       try {
         const entry = await get(`/api/decks/entry?tid=${enc(item.tid)}&player=${enc(item.player_id)}`);
+        sessionStorage.setItem(`cedh.preview.${entry.token}`, JSON.stringify(entry));
         App.setProvenance(null);
-        location.hash = compare ? `#/compare?first=preview:${enc(entry.token)}` : `#/preview/${enc(entry.token)}`;
+        if (!compare) {
+          location.hash = `#/preview/${enc(entry.token)}`;
+          return;
+        }
+        const first = isPreview ? `preview:${token}` : id;
+        const q = new URLSearchParams({ first, second: `preview:${entry.token}` });
+        if (!isPreview && version !== null) q.set("first_version", String(version));
+        location.hash = `#/compare?${q}`;
       } catch (error) { fill("bestlists", errorBox(error)); }
     }
 
