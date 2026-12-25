@@ -23,6 +23,7 @@ from cedh_brain.field.results import best_lists
 from cedh_brain.field.ratings import card_stats
 from cedh_brain.field.rating_report import NO_RATINGS, rating_report_of, rating_row_dict
 from cedh_brain.charts.data import composition_curve, composition_type_bars, ratings_forest
+from cedh_brain.field.draft import build_draft
 from cedh_brain.field.meta import commander_detail, commander_index, page as meta_page
 from cedh_brain.field.summary import summarize_commanders
 from cedh_brain.field.threat import MAX_COMMANDERS, threat_analysis
@@ -566,6 +567,35 @@ def meta_commander_payload(
             credits=(snapshot.credit,), field_decks={detail["commander"]: detail["decks"]},
         ),
         **detail,
+    }
+
+
+def draft_payload(
+    snapshot: Snapshot,
+    filters: Filters,
+    commanders: tuple[str, ...],
+    *,
+    build_label: str | None,
+    locked: tuple[str, ...],
+    role_floors: dict[str, int] | None,
+    store: CardStore | None,
+) -> dict[str, Any]:
+    report = build_draft(
+        snapshot,
+        commanders,
+        since_days=filters.since_days,
+        min_players=filters.min_players,
+        build_label=build_label,
+        locked=locked,
+        role_floors=role_floors,
+        store=store,
+    )
+    return {
+        "provenance": provenance(
+            snapshot, filters, {"commander": report["commander"], "draft": report.get("build")},
+            credits=(snapshot.credit,), field_decks={report["commander"]: None},
+        ),
+        **report,
     }
 
 

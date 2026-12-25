@@ -392,6 +392,22 @@ class Workspace:
             ),
         )
 
+    def draft(
+        self,
+        filters: Filters,
+        commanders: tuple[str, ...],
+        *,
+        build_label: str | None,
+        locked: tuple[str, ...],
+        role_floors: dict[str, int] | None,
+    ) -> dict[str, Any]:
+        return self._cached(
+            "draft", (), filters, (commanders, build_label, locked, tuple(sorted((role_floors or {}).items()))),
+            lambda snapshot: analyses.draft_payload(
+                snapshot, filters, commanders, build_label=build_label, locked=locked, role_floors=role_floors, store=self.store
+            ),
+        )
+
     def meta_index(self, filters: Filters, query: str, offset: int, sort: str) -> dict[str, Any]:
         return self._cached(
             "meta", (), filters, (query, offset, sort),
