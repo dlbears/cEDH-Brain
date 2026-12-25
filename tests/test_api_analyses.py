@@ -282,6 +282,32 @@ def test_a_package_needs_a_subject_and_a_card_to_filter_on(api):
     assert (status, payload["error"]) == (400, "bad input") and "non-basic" in payload["detail"]
 
 
+def test_devoted_druid_package_is_matching_versus_rest_on_the_kinnan_only_fixture(tmp_path):
+    """Regression on the bundled Kinnan-only sample: matching versus rest, not versus the field average."""
+    from tests.workspace_support import KINNAN_SNAPSHOT
+
+    running = start(tmp_path, snapshot_source=KINNAN_SNAPSHOT)
+    try:
+        client = Client(running.base)
+        status, data = client.get(
+            "/api/analysis/package?commander=Kinnan, Bonder Prodigy"
+            "&include=Devoted Druid&include=Machine God's Effigy&since_days=180"
+        )
+        assert status == 200, data
+        package = data["package"]
+        win = data["matching_versus_rest"]["win_rate"]
+        assert package["matching_decks"] == 39 and package["field_decks"] == 289
+        assert win["matching"]["numerator"] == 39 and win["matching"]["denominator"] == 185
+        assert win["rest"]["numerator"] == 262 and win["rest"]["denominator"] == 1114
+        assert win["difference"]["value"] == pytest.approx(-0.02438, abs=5e-5)
+        field_delta = win["matching"]["value"] - win["field_average"]["value"]
+        assert field_delta == pytest.approx(-0.0209, abs=5e-4)
+        assert win["difference"]["value"] != pytest.approx(field_delta, abs=1e-3)
+        assert "matching versus the rest" in data["matching_versus_rest"]["reading"]
+    finally:
+        running.close()
+
+
 # --- threat ----------------------------------------------------------------------------------
 
 def test_a_pod_threat_report_is_the_librarys_and_covers_each_commander(api, running, snapshot_file):
@@ -502,6 +528,10 @@ def test_the_summary_carries_the_commanders_best_lists_and_one_opens_as_a_previe
     assert status == 200 and entry["token"]
     assert entry["deck"]["commanders"][0]["quantity"] == 1
     assert len(entry["deck"]["cards"]) > 90
+    total = sum(card["quantity"] for card in entry["deck"]["commanders"]) + sum(card["quantity"] for card in entry["deck"]["cards"])
+    assert total == 100
+    basics = {"Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"}
+    assert any(card["name"].split(" // ")[0] in basics for card in entry["deck"]["cards"])
     front = lambda name: name.split(" // ")[0].strip()
     served = {front(card["name"]) for card in entry["deck"]["cards"]}
     assert {front(card["name"]) for card in top["cards"]} <= served
