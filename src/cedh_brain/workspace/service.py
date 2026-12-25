@@ -392,6 +392,22 @@ class Workspace:
             ),
         )
 
+    def meta_index(self, filters: Filters, query: str, offset: int, sort: str) -> dict[str, Any]:
+        return self._cached(
+            "meta", (), filters, (query, offset, sort),
+            lambda snapshot: analyses.meta_index_payload(snapshot, filters, query=query, offset=offset, sort=sort),
+        )
+
+    def meta_commander(
+        self, filters: Filters, commanders: tuple[str, ...], *, latest_per_pilot: bool, place_max: int | None
+    ) -> dict[str, Any]:
+        return self._cached(
+            "meta-commander", (), filters, (commanders, latest_per_pilot, place_max),
+            lambda snapshot: analyses.meta_commander_payload(
+                snapshot, filters, commanders, latest_per_pilot=latest_per_pilot, place_max=place_max
+            ),
+        )
+
     def threat(self, filters: Filters, labels: tuple[str, ...]) -> dict[str, Any]:
         return self._cached(
             "threat", (), filters, labels,

@@ -217,7 +217,7 @@ const App = (() => {
     const name = parts[0] || "load";
     const screen = app.screens[name] || app.screens.missing;
     document.querySelectorAll("#nav a").forEach(a => {
-      const active = a.dataset.screen === name || (a.dataset.screen === "load" && !["package", "threat", "compare"].includes(name));
+      const active = a.dataset.screen === name || (a.dataset.screen === "load" && !["package", "threat", "compare", "meta"].includes(name));
       if (active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     closePanel();
@@ -299,7 +299,7 @@ const App = (() => {
     dialog.showModal();
   }
 
-  const SCREEN_KEYS = { "1": "load", "2": "package", "3": "threat", "4": "compare" };
+  const SCREEN_KEYS = { "1": "load", "2": "meta", "3": "package", "4": "threat", "5": "compare" };
   document.addEventListener("keydown", event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target;

@@ -175,9 +175,11 @@ def test_keyboard_reaches_the_nav_the_tabs_and_the_panel(page):
 
 
 def test_the_screen_shortcuts_switch_screens(page):
-    page.keyboard.press("3")
-    page.wait_for_selector("#threat-form")
+    page.keyboard.press("2")
+    page.wait_for_selector("#meta-form")
     page.keyboard.press("4")
+    page.wait_for_selector("#threat-form")
+    page.keyboard.press("5")
     page.wait_for_selector("#compare-form")
     page.keyboard.press("1")
     page.wait_for_selector("#load-form")

@@ -89,9 +89,9 @@ def read_tournaments(path: Path) -> tuple[list[Tournament], str]:
         ).fetchall():
             commanders.setdefault((tid, player_id), []).append(name)
         standings: dict[str, list[Standing]] = {}
-        for tid, player_id, player, wins, draws, losses in connection.execute(
+        for tid, player_id, player, wins, draws, losses, place in connection.execute(
             """
-            select tid, player_id, player, wins, draws, losses
+            select tid, player_id, player, wins, draws, losses, standing
             from standings
             order by tid, standing nulls last, player_id
             """
@@ -107,6 +107,7 @@ def read_tournaments(path: Path) -> tuple[list[Tournament], str]:
                     losses=losses,
                     commanders=tuple(commanders.get(key, ())),
                     cards=tuple(card_rows) if card_rows is not None else None,
+                    place=place,
                 )
             )
         cuts: dict[str, set[str]] = {}

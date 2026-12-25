@@ -22,6 +22,7 @@ from cedh_brain.field.results import best_lists
 from cedh_brain.field.ratings import card_stats
 from cedh_brain.field.rating_report import NO_RATINGS, rating_report_of, rating_row_dict
 from cedh_brain.charts.data import composition_curve, composition_type_bars, ratings_forest
+from cedh_brain.field.meta import commander_detail, commander_index, page as meta_page
 from cedh_brain.field.summary import summarize_commanders
 from cedh_brain.field.threat import MAX_COMMANDERS, threat_analysis
 from cedh_brain.importers.spellbook import ImportFailed
@@ -515,6 +516,55 @@ def card_name(query: dict[str, str]) -> str:
     if not name:
         raise bad_input("name is required: the card to show")
     return name
+
+
+def meta_index_payload(snapshot: Snapshot, filters: Filters, *, query: str, offset: int, sort: str) -> dict[str, Any]:
+    rows = commander_index(snapshot, since_days=filters.since_days, min_players=filters.min_players)
+    needle = query.strip().casefold()
+    if needle:
+        rows = [row for row in rows if needle in row["commander"].casefold()]
+    keys = {
+        "share": lambda row: (-(row["share"] or 0), row["commander"]),
+        "decks": lambda row: (-row["decks"], row["commander"]),
+        "win": lambda row: (-(row["win"] or -1), row["commander"]),
+        "conversion": lambda row: (-(row["conversion"] or -1), row["commander"]),
+        "name": lambda row: row["commander"],
+    }
+    rows = sorted(rows, key=keys.get(sort, keys["share"]))
+    return {
+        "provenance": provenance(
+            snapshot, filters, {"meta": query or "all commanders"},
+            credits=(snapshot.credit,), field_decks={},
+        ),
+        **meta_page(rows, offset),
+        "sort": sort,
+        "query": query,
+    }
+
+
+def meta_commander_payload(
+    snapshot: Snapshot,
+    filters: Filters,
+    commanders: tuple[str, ...],
+    *,
+    latest_per_pilot: bool,
+    place_max: int | None,
+) -> dict[str, Any]:
+    detail = commander_detail(
+        snapshot,
+        commanders,
+        since_days=filters.since_days,
+        min_players=filters.min_players,
+        latest_per_pilot=latest_per_pilot,
+        place_max=place_max,
+    )
+    return {
+        "provenance": provenance(
+            snapshot, filters, {"commander": detail["commander"]},
+            credits=(snapshot.credit,), field_decks={detail["commander"]: detail["decks"]},
+        ),
+        **detail,
+    }
 
 
 def dumps(data: Any) -> bytes:
