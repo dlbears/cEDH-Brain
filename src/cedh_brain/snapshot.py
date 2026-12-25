@@ -32,6 +32,7 @@ class Standing:
     losses: int | None
     commanders: tuple[str, ...]
     cards: tuple[tuple[str, str | None, int], ...] | None
+    place: int | None = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,7 @@ def _standing(row: dict, skipped: Skipped) -> Standing:
         losses=row.get("losses"),
         commanders=tuple(front_face(name) for name in (deck.get("Commanders") or {}).keys()),
         cards=cards,
+        place=row.get("standing"),
     )
 
 
@@ -165,6 +167,7 @@ def to_records(tournaments: Iterable[Tournament]) -> list[dict]:
                     "losses": standing.losses,
                     "commanders": list(standing.commanders),
                     "cards": [list(card) for card in standing.cards] if standing.cards is not None else None,
+                    "place": standing.place,
                 }
             )
         records.append(
@@ -206,6 +209,7 @@ def from_records(records: Iterable[dict], *, card_cache: dict[tuple, tuple] | No
                     losses=row.get("losses"),
                     commanders=tuple(row["commanders"]),
                     cards=cards,
+                    place=row.get("place", row.get("standing")),
                 )
             )
         tournaments.append(

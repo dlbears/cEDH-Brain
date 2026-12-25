@@ -60,7 +60,7 @@ warnings (warned, never blocked); card ratings; four insight groups; the known c
 deck, one and two cards away, eight to a page, each card shown as a small picture you can click for its Oracle text and
 rules in a side panel); the deck against its field (the middle half of the field's decks marked on each bar and on the
 mana curve); mana and opening hands; and associations. Click any card for its image, Oracle text, rating line with
-sample sizes, and use in the field. Every chart has the same numbers as a table beneath it. Press 1–4 to switch
+sample sizes, and use in the field. Every chart has the same numbers as a table beneath it. Press 1–5 to switch
 screens and ? for the list of shortcuts.
 
 **Edit** (saved decks only). Search a card (names already known on this computer, ordered by how many decks of this
@@ -72,6 +72,8 @@ discard them. Saving is refused, with the reason, if the deck changed since the 
 **Suggestions.** Cards the builder, the judge or you propose to take out or put in, each with its reason. A suggestion
 never changes the deck until you press *Apply*, which saves a new version; *Dismiss* keeps the deck as it is. A suggestion
 whose cards no longer fit the deck is marked stale with the reason.
+
+**Meta.** Browse commanders without importing a deck. Search a commander or pair, sort by share, samples, win rate or conversion, then open builds, cards and reference lists. Staple, flex and fringe bands are 75%+, 30–<75% and under 30%. Cut lift is P(card | cut) / P(card | missed cut).
 
 **Package.** The decks of one commander that hold (and do not hold) some cards, against the rest of their field, with a
 trend by 30-day slice, the best results, and other commanders that play the package.

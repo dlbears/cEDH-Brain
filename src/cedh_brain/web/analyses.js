@@ -325,6 +325,98 @@
     return out;
   }
 
+  /* ------------------------------------------------------------ meta */
+
+  App.screens.meta = async (args, query) => {
+    const commander = args[0] ? decodeURIComponent(args[0]) : query.get("commander");
+    if (commander) return metaCommander(commander, query);
+    const q = query.get("q") || "";
+    const sort = query.get("sort") || "share";
+    const offset = Number(query.get("offset") || 0);
+    const search = h("input", { type: "text", id: "meta-q", value: q, "aria-label": "Commander or partner pair" });
+    const sortSelect = h("select", { id: "meta-sort", "aria-label": "Sort commanders" },
+      ["share", "decks", "win", "conversion", "name"].map(value => h("option", { value, selected: sort === value }, value)));
+    const form = h("form", { id: "meta-form" }, h("div", { class: "row" },
+      h("label", {}, "Commander or pair", search), h("label", {}, "Sort", sortSelect),
+      h("button", { type: "submit", class: "primary" }, "Browse")));
+    form.onsubmit = event => {
+      event.preventDefault();
+      const next = new URLSearchParams();
+      if (search.value.trim()) next.set("q", search.value.trim());
+      next.set("sort", sortSelect.value);
+      location.hash = `#/meta?${next}`;
+    };
+    const report = await get(`/api/analysis/meta?q=${enc(q)}&sort=${enc(sort)}&offset=${offset}&${App.filterQuery()}`);
+    App.setProvenance(report.provenance);
+    const rows = report.rows.map(row => [
+      h("a", { href: `#/meta/${enc(row.commander)}` }, row.commander),
+      row.share === null ? na("no named entries") : figure(pct(row.share), "counted", `${row.participation} named entries`),
+      figure(String(row.decks), "counted", "complete lists"),
+      row.win === null ? na("no games") : figure(pct(row.win), "counted", `${row.games} games`),
+      row.draw === null ? na("no games") : figure(pct(row.draw), "counted"),
+      row.conversion === null ? na("no known cut") : figure(row.conversion.toFixed(0), "estimate"),
+      `${row.coverage.complete_decks} of ${row.coverage.commander_entries}`,
+    ]);
+    const pager = h("p", { class: "row" },
+      offset > 0 ? h("a", { href: `#/meta?q=${enc(q)}&sort=${enc(sort)}&offset=${Math.max(0, offset - report.limit)}` }, "Previous") : "",
+      ` ${offset + 1}–${Math.min(report.total, offset + report.rows.length)} of ${report.total} `,
+      offset + report.limit < report.total ? h("a", { href: `#/meta?q=${enc(q)}&sort=${enc(sort)}&offset=${offset + report.limit}` }, "Next") : "");
+    return h("div", {}, h("h1", {}, "Meta"),
+      h("p", { class: "muted" }, "Browse commanders without importing a deck. Shares use named entries; list figures use complete 100-card decks. Sample data is labeled in the bar."),
+      form, pager, h("div", { class: "tablewrap" }, table(null, ["Commander", "Meta share", "Complete lists", "Win rate", "Draw rate", "Conv. score", "List coverage"], rows)));
+  };
+
+  async function metaCommander(label, query) {
+    const latest = query.get("latest_per_pilot") === "1";
+    const place = query.get("place_max");
+    const params = new URLSearchParams({ commander: label });
+    if (latest) params.set("latest_per_pilot", "1");
+    if (place) params.set("place_max", place);
+    const report = await get(`/api/analysis/meta/commander?${params}&${App.filterQuery()}`);
+    App.setProvenance(report.provenance);
+    const search = h("input", { type: "search", id: "meta-card-q", "aria-label": "Search cards in this field" });
+    const cardRows = () => report.cards.filter(card => !search.value.trim() || card.name.toLowerCase().includes(search.value.trim().toLowerCase())).slice(0, 50).map(card => [
+      card.name, figure(`${card.decks} of ${report.decks}`, "counted"), card.band,
+      card.cut_lift.value === null ? na(card.cut_lift.reason.replace(/^n\/a \(|\)$/g, "") || "missing or zero baseline") : figure(card.cut_lift.value.toFixed(2), "counted", `P(card|cut) ${card.cut_lift.card_given_cut}, P(card|miss) ${card.cut_lift.card_given_miss}`),
+    ]);
+    const cardsBox = h("div", { id: "meta-cards", class: "tablewrap" }, table(null, ["Card", "Inclusion", "Band", "Cut lift"], cardRows()));
+    search.oninput = () => cardsBox.replaceChildren(table(null, ["Card", "Inclusion", "Band", "Cut lift"], cardRows()));
+    const selected = query.getAll("ref");
+    const listRows = report.lists.map(item => {
+      const key = `${item.tid}:${item.player_id}`;
+      const checked = selected.includes(key);
+      return [
+        item.player || na("unknown player"),
+        item.tournament,
+        item.place === undefined ? "" : String(item.place ?? ""),
+        h("button", { type: "button", class: "btn small", onclick: () => {
+          const next = new URLSearchParams(query);
+          const refs = new Set(next.getAll("ref"));
+          if (refs.has(key)) refs.delete(key); else if (refs.size < 3) refs.add(key);
+          next.delete("ref");
+          refs.forEach(value => next.append("ref", value));
+          location.hash = `#/meta/${enc(label)}?${next}`;
+        } }, checked ? "Selected" : "Select"),
+        h("a", { href: `#/package?commander=${enc(label)}` }, "Open"),
+      ];
+    });
+    const overlap = selected.length ? `${selected.length} of ${Math.min(3, report.lists.length)} selected` : "no reference selected";
+    return h("div", {},
+      h("p", {}, h("a", { href: "#/meta" }, "All commanders")),
+      h("h1", {}, report.commander),
+      h("p", { class: "muted" }, `Bands: staple ${report.bands.staple}, flex ${report.bands.flex}, fringe ${report.bands.fringe}. Clustering still excludes staples at ${report.bands.cluster_staple_exclusion}. Cut lift is P(card | cut) / P(card | missed cut), not P(cut | card).`),
+      h("p", {}, latest ? "Latest list per pilot." : "Entry-weighted default.", " ",
+        h("a", { href: `#/meta/${enc(label)}?latest_per_pilot=${latest ? "0" : "1"}` }, latest ? "Use every entry" : "Latest list per pilot")),
+      report.unknown_ids ? h("p", { class: "note" }, `${report.unknown_ids} lists have an unknown player id.`) : "",
+      report.place_available ? h("p", {}, "Recorded place is available for this field.") : h("p", { class: "note" }, "Recorded place filter is n/a (place not stored on this snapshot)."),
+      h("h2", {}, "Builds"),
+      report.builds.length ? h("div", { class: "tablewrap" }, table(null, ["Build", "Decks", "Share", "Defining cards"], report.builds.map(build => [build.label, String(build.decks), pct(build.share), build.defining_cards.join(", ")]))) : h("p", {}, na("no builds")),
+      h("h2", {}, "Cards"), search, cardsBox,
+      h("h2", {}, "Reference lists"),
+      h("p", { id: "meta-overlap" }, `Overlap: ${overlap}. Field inclusion stays the full field total.`),
+      h("div", { class: "tablewrap" }, table(null, ["Player", "Tournament", "Place", "", ""], listRows)));
+  }
+
   App.screens.missing = async () => h("div", {}, h("h1", {}, "Nothing here"), h("p", {}, h("a", { href: "#/" }, "Back to the decks")));
   App.boot();
 })();

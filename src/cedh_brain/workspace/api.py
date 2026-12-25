@@ -77,6 +77,21 @@ def _package(ws: Workspace, params, query, body) -> Any:
     )
 
 
+def _meta_commander(ws: Workspace, params, query, body) -> Any:
+    from cedh_brain.commanders import commander_set
+
+    label = (query.one("commander") or "").strip()
+    if not label:
+        raise bad_input("commander is required")
+    latest = (query.one("latest_per_pilot") or "") in {"1", "true", "yes"}
+    return ws.meta_commander(
+        filters_from(query),
+        tuple(sorted(commander_set(label))),
+        latest_per_pilot=latest,
+        place_max=query.whole("place_max"),
+    )
+
+
 def _card(ws: Workspace, params, query, body) -> Any:
     name = (query.one("name") or "").strip()
     if not name:
@@ -139,6 +154,8 @@ ROUTES: list[tuple[str, str, Handler, int]] = [
     ("GET", r"/api/analysis/card", _card, 200),
     ("GET", r"/api/analysis/package", _package, 200),
     ("GET", r"/api/analysis/threat", lambda ws, p, q, b: ws.threat(filters_from(q), q.many("commander")), 200),
+    ("GET", r"/api/analysis/meta", lambda ws, p, q, b: ws.meta_index(filters_from(q), q.one("q") or "", q.whole("offset", minimum=0) or 0, q.one("sort") or "share"), 200),
+    ("GET", r"/api/analysis/meta/commander", _meta_commander, 200),
     (
         "GET",
         r"/api/analysis/compare",
