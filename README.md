@@ -146,6 +146,7 @@ More:
   the design.
 - [Commander intelligence plan](docs/commander-intelligence.plan.md): proposed commander histories, discussion
   search and optional saved-deck comparisons. This is a design, not an enabled data source.
+- [Pulse result feeds](docs/pulse-feeds.md): the 48-hour TopDeck and EDHTop16 refresh, and what each adapter may use.
 
 ## Test and lint
 
@@ -182,6 +183,11 @@ The tool is a polite guest on other people's sites. Anyone working on it, person
 - **Documented sources only.** TopDeck.gg and EDHTop16 (tournaments; the database is scraped from their pages),
   Scryfall (cards and rulings) and Commander Spellbook (combos, and reading Moxfield and Archidekt links). EDHTop16
   decklist pages are also read one at a time when you paste their link.
+- **Pulse result refresh.** When Pulse is enabled, the same TopDeck.gg API key may discover completed EDH events
+  and fetch public lists on a 48-hour batch. EDHTop16 is used only through the existing approved bearer path, to
+  reconcile known tournament IDs and missing lists. Permitted use is public event data for local commander
+  histories, with visible TopDeck.gg credit. Pulse does not scrape pages, open a staff view, store contact or
+  Discord identifiers, or match players across events. Details: [Pulse result feeds](docs/pulse-feeds.md).
 - **Never call cedh.io.** Its numbers were used as a reference from pages saved by hand; the tool does not request
   anything from it.
 - **Sparse, read-only requests at human volume.** Scryfall requests are at least 0.25 seconds apart and batched 75
@@ -203,7 +209,7 @@ each page in the database. Nothing calls cedh.io.
 | Path | Holds |
 |---|---|
 | `src/cedh_brain/` | the library: importers, card store, deck statistics, field analyses, saved decks, the local server and page |
-| `scripts/` | the command-line entry points |
+| `scripts/` | the command-line entry points, including `scripts/pulse.py` for the 48-hour results tick |
 | `tests/` | the test suite and its fixtures |
 | `docs/` | the user guide, the design, the build plans and the notes from live checks |
 | `.omp/` | the chat skill and the judge and builder agents |
