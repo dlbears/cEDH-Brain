@@ -195,6 +195,12 @@ The tool is a polite guest on other people's sites. Anyone working on it, person
   reconcile known tournament IDs and missing lists. Permitted use is public event data for local commander
   histories, with visible TopDeck.gg credit. Pulse does not scrape pages, open a staff view, store contact or
   Discord identifiers, or match players across events. Details: [Pulse result feeds](docs/pulse-feeds.md).
+- **Pulse page, query and optional MCP.** The local `#/pulse` screen and `GET /api/pulse` read dated commander
+  timelines from the archive and any successful Pulse revision. `POST /api/pulse/query` routes exact counts,
+  cited text, comparisons and multi-hop views. Opening the page is not a network trigger. Optional MCP tools
+  `search_evidence` and `commander_profile` stay off until enabled, default to public evidence, and never take
+  caller-supplied scopes, files or exports. Hosted extraction still requires compatible retention and included
+  quota; there is no paid fallback.
 - **Never call cedh.io.** Its numbers were used as a reference from pages saved by hand; the tool does not request
   anything from it.
 - **Sparse, read-only requests at human volume.** Scryfall requests are at least 0.25 seconds apart and batched 75

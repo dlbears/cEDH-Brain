@@ -30,6 +30,7 @@ from cedh_brain.workspace.errors import (
     bad_input,
     conflicts,
     data_source_failed,
+    forbidden,
     internal,
     method_not_allowed,
     no_route,
@@ -261,6 +262,18 @@ ROUTES: list[tuple[str, str, Handler, int]] = [
         lambda ws, p, q, b: ws.compare(filters_from(q), ref_from(q, "first"), ref_from(q, "second")),
         200,
     ),
+    (
+        "GET",
+        r"/api/pulse",
+        lambda ws, p, q, b: ws.pulse().timeline(
+            commander=q.one("commander"), deck=q.one("deck"), as_of=q.whole("as_of", minimum=0)
+        ),
+        200,
+    ),
+    ("GET", r"/api/pulse/health", lambda ws, p, q, b: ws.pulse().health(), 200),
+    ("POST", r"/api/pulse/settings", lambda ws, p, q, b: ws.pulse().update_settings(b), 200),
+    ("POST", r"/api/pulse/query", lambda ws, p, q, b: ws.pulse().query(b), 200),
+    ("POST", r"/api/pulse/mcp", lambda ws, p, q, b: ws.pulse().mcp_call(b), 200),
 ]
 COMPILED = [(method, re.compile(pattern + "$"), handler, status) for method, pattern, handler, status in ROUTES]
 
@@ -284,6 +297,7 @@ _MAPPING: tuple[tuple[type | tuple[type, ...], Callable[[Any], ApiError]], ...] 
     (ImportFailed, lambda error: unloadable(str(error))),
     (CardDataError, lambda error: data_source_failed(str(error))),
     ((DeckStoreError, SuggestionStoreError), lambda error: stored_data(str(error))),
+    (PermissionError, lambda error: forbidden(str(error))),
     (ValueError, lambda error: bad_input(str(error))),
 )
 

@@ -353,3 +353,7 @@ section.block { overflow-x: auto; }
 .deck-actions, .stat-rows, .dashboard { min-width: 0; }
 #dash-slices { max-width: 100%; }
 #dash-coverage { overflow-wrap: anywhere; }
+
+#pulse-screen .row { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; margin: .5rem 0 1rem; }
+#pulse-question { min-width: min(28rem, 100%); }
+#pulse-answer { margin-top: .75rem; }

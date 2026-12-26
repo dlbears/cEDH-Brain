@@ -13,7 +13,7 @@ WEB = resources.files("cedh_brain").joinpath("web")
 @pytest.mark.parametrize(
     "name, content_type",
     [("app.css", "text/css"), ("ui.js", "text/javascript"), ("charts.js", "text/javascript"), ("deck.js", "text/javascript"),
-     ("work.js", "text/javascript"), ("analyses.js", "text/javascript")],
+     ("work.js", "text/javascript"), ("analyses.js", "text/javascript"), ("pulse.js", "text/javascript")],
 )
 def test_the_page_files_are_served_with_their_types(running, name, content_type):
     status, headers, body = raw(running, "GET", f"/static/{name}")

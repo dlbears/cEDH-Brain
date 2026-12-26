@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 
-from cedh_brain.pulse import FILTER_VERSION
+from cedh_brain.pulse.version import FILTER_VERSION
 from cedh_brain.pulse.clock import format_et
 from cedh_brain.pulse.keys import commander_key, nickname
 from cedh_brain.pulse.legality import known_change, post_change_coverage

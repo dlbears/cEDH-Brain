@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import threading
 from pathlib import Path
 
 import duckdb
@@ -66,10 +67,11 @@ class PulseStore:
         self.staging = self.root / "staging"
         self.revisions.mkdir(exist_ok=True)
         self.staging.mkdir(exist_ok=True)
+        self.lock = threading.RLock()
         self._connect_sqlite()
 
     def _connect_sqlite(self) -> None:
-        self.db = sqlite3.connect(self.sqlite_path)
+        self.db = sqlite3.connect(self.sqlite_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
         self.db.commit()

@@ -14,10 +14,12 @@ from pathlib import Path
 
 from cedh_brain.config import TOPDECK_KEY, MissingSecret, data_dir, load_secret
 from cedh_brain.fetch import fetch as default_fetch
+from cedh_brain.pulse.effective import apply_effective_dates
 from cedh_brain.pulse.feeds.base import HttpResponse
 from cedh_brain.pulse.feeds.edhtop16 import EdhTop16Adapter
 from cedh_brain.pulse.feeds.topdeck import TopDeckAdapter
 from cedh_brain.pulse.refresh import RefreshWorker
+from cedh_brain.pulse.scheduler import PulseScheduler
 from cedh_brain.tournaments.edh_api import TOKEN_ENV
 
 
@@ -58,8 +60,9 @@ def main(argv: list[str] | None = None) -> int:
             result = worker.enable()
             print(json.dumps({"ran": result.ran, "reason": result.reason, "results_status": result.results_status}))
         elif args.command == "tick":
-            result = worker.tick()
-            print(json.dumps({"ran": result.ran, "reason": result.reason, "feed_checks": result.feed_checks}))
+            apply_effective_dates(worker.store, worker.clock.now())
+            result = PulseScheduler(worker).tick()
+            print(json.dumps({"ran": result.ran, "reason": result.reason, "feed_checks": result.feed_checks, "catch_up": result.catch_up}))
         else:
             print(json.dumps(worker.status(), default=str))
     finally:
