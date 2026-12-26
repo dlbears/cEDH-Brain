@@ -16,6 +16,8 @@ def test_meta_browse_reaches_a_commander_card_and_list_without_import(page):
     page.fill("#meta-card-q", "Sol Ring")
     assert "Sol Ring" in page.inner_text("#meta-cards")
     page.click("text=Latest list per pilot")
+    page.wait_for_url("**latest_per_pilot=1")
     page.wait_for_selector("#meta-cards")
+    page.wait_for_function("() => document.querySelector('#app') && document.querySelector('#app').innerText.includes('Latest list per pilot.')")
     assert "Latest list per pilot" in page.inner_text("#app")
     assert page.errors == []
