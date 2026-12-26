@@ -17,6 +17,7 @@ def test_replay_does_not_use_later_events_to_build(tmp_path):
     assert report["windows"]
     window = report["windows"][0]
     assert window["cutoff"] == cutoff
+    assert window["cutoff_day"] and len(window["cutoff_day"]) == 10
     assert "not used" in window["leakage"]
     assert "matchup odds" in report["note"]
     assert report["pod_overlay"][0]["reading"].startswith("observed prevalence")

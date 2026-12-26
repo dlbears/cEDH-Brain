@@ -197,8 +197,10 @@ def test_the_four_rule_texts_state_the_thresholds():
     assert "-0.30 points" in texts["Consider Cutting"]
     assert "60.0%" in texts["Popular Cards Missing"]
     assert all("at most 4" in text for text in texts.values())
-    assert "unrated_in_deck" in texts["Consider Cutting"]
-    assert "no_usable_difference" in texts["Consider Cutting"]
+    assert "unrated cards in this deck" in texts["Consider Cutting"]
+    assert "no usable difference" in texts["Consider Cutting"]
+    assert "unrated_in_deck" not in texts["Consider Cutting"]
+    assert "no_usable_difference" not in texts["Consider Cutting"]
 
 
 def test_the_result_is_labelled_an_estimate():

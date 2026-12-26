@@ -46,9 +46,11 @@ and the standings read from them. Everything else the tool downloads lives in th
 ### Tournament data
 
 Field scripts and `scripts/serve.py` read `tournaments.duckdb` and every file in `tournament-days/` when the data
-folder has no `topdeck/snapshot.jsonl.gz` and `CEDH_BRAIN_DATA` is unset. A snapshot file in the data folder is used instead, which
-is how the sample fixture and `scripts/topdeck_fetch.py` stay separate from the scraped database. Without either file
-the field scripts and the server stop with a message that says what is missing. The deck report
+folder has no `topdeck/snapshot.jsonl.gz`. A snapshot file in the data folder is used instead, which
+is how the sample fixture and `scripts/topdeck_fetch.py` stay separate from the scraped database. If
+`CEDH_BRAIN_DATA` names a folder with neither that snapshot nor its own `tournaments.duckdb`, and `--snapshot` is
+not passed, the committed database is used. Without a snapshot and without that database the field scripts and the
+server stop with a message that says what is missing. The deck report
 (`scripts/deck_report.py`) and the rules lookup work without tournament data.
 
 Refresh the database with one page at a time. A page already in the file is not requested again. The crawl stops

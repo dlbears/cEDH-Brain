@@ -70,19 +70,13 @@ def tournament_bundle(path: Path | None = None) -> list[Path]:
     return [main, *days, cuts] if cuts.is_file() else [main, *days]
 
 
-def _uses_project_data(root: Path | None) -> bool:
-    """True when the caller left the data folder on the project default, so the committed database applies."""
-    if os.environ.get("CEDH_BRAIN_DATA"):
-        return False
-    project = PROJECT_ROOT / "data"
-    return (data_dir() if root is None else root) == project
-
-
 def resolve_snapshot(explicit: str | Path | None = None, root: Path | None = None) -> Path:
     """The snapshot a field script reads.
 
     An explicit path wins, and so does a ``snapshot.jsonl.gz`` already in the data folder (the sample fixture
-    and ``topdeck_fetch.py``). Otherwise the project's default data folder uses the committed DuckDB file.
+    and ``topdeck_fetch.py``). A ``tournaments.duckdb`` in the data folder is next. Otherwise the committed
+    project database is used when ``--snapshot`` was not passed, including when ``CEDH_BRAIN_DATA`` names a
+    folder that holds neither file.
     """
     if explicit:
         return Path(explicit)
@@ -90,8 +84,11 @@ def resolve_snapshot(explicit: str | Path | None = None, root: Path | None = Non
     snap = snapshot_path(folder)
     if snap.is_file():
         return snap
+    local_database = Path(folder) / "tournaments.duckdb"
+    if local_database.is_file():
+        return local_database
     database = tournament_db_path()
-    if _uses_project_data(root) and database.is_file():
+    if database.is_file():
         return database
     return snap
 

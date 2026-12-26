@@ -83,7 +83,7 @@ def test_the_page_credits_topdeck_and_labels_its_numbers(tmp_path):
         response = urllib.request.urlopen(base)
         assert response.headers["Content-Type"].startswith("text/html")
         front = response.read().decode()
-        assert "Data provided by TopDeck.gg" in front
+        assert "Data provided by EDHTop16 and stats.cedh.events" in front
         scripts = "".join(urllib.request.urlopen(base + "/static/" + name).read().decode() for name in ("ui.js", "deck.js"))
         for word in ("exact", "estimate", "sample", "not enough data", "unknown", "could not load data"):
             assert word in scripts, word

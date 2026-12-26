@@ -16,6 +16,7 @@ def card(
     layout: str = "normal",
     front_type_line: str | None = None,
     front_mana_cost: str | None = None,
+    color_identity: tuple[str, ...] = (),
 ) -> CardData:
     """CardData with the statistics-relevant fields spelled out.
 
@@ -28,7 +29,7 @@ def card(
         cmc=0.0,
         type_line=type_line,
         oracle_text=oracle_text,
-        color_identity=(),
+        color_identity=tuple(color_identity),
         legalities={},
         image_uri=None,
         produced_mana=tuple(produced_mana),

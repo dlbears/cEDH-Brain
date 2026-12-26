@@ -81,7 +81,11 @@ def test_a_window_and_all_time_exclude_each_other(stub, tmp_path, capsys):
     assert "not allowed with" in capsys.readouterr().err
 
 
-def test_a_missing_snapshot_is_refused_with_the_fetch_hint(tmp_path, capsys):
+def test_a_missing_snapshot_is_refused_with_the_fetch_hint(tmp_path, capsys, monkeypatch):
+    from cedh_brain import config
+
+    monkeypatch.setattr(config, "tournament_db_path", lambda: tmp_path / "missing.duckdb")
+    monkeypatch.setenv("CEDH_BRAIN_DATA", str(tmp_path))
     assert serve.main(["--data", str(tmp_path), "--port", "0"]) == 1
     err = capsys.readouterr().err
     assert f"no snapshot at {tmp_path / 'topdeck' / 'snapshot.jsonl.gz'}" in err and "topdeck_fetch.py" in err

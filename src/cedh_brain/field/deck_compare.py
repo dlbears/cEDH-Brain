@@ -465,7 +465,14 @@ def _composition_dict(comp: Composition) -> dict:
 
 
 def _tags_dict(tags: TagSummary) -> dict:
-    return {"counts": tags.counts, "cards": tags.cards, "free": tags.free, "limits": tags.limits}
+    labels = {key: title for key, title in TAG_LINES}
+    return {
+        "counts": tags.counts,
+        "labels": {key: labels.get(key, key.replace("_", " ")) for key in tags.counts},
+        "cards": tags.cards,
+        "free": tags.free,
+        "limits": tags.limits,
+    }
 
 
 def _combos_dict(comparison: ComboComparison | None) -> dict | None:

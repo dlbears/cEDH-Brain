@@ -457,3 +457,8 @@ def builds(
     if small:
         result.append(_build(field, len(big), "other", small, keys, staples))
     return tuple(result)
+
+
+def field_builds(field: CommanderField) -> tuple[Build, ...]:
+    """Builds for Meta, Draft and ratings: small fields keep every group instead of one "other" pile."""
+    return builds(field, min_size=1 if len(field) < 25 else 25)

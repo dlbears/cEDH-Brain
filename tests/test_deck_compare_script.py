@@ -36,7 +36,10 @@ def deck_file(tmp_path, name, text):
     return path
 
 
-def test_a_missing_snapshot_exits_one_with_the_exact_message(tmp_path, capsys):
+def test_a_missing_snapshot_exits_one_with_the_exact_message(tmp_path, capsys, monkeypatch):
+    from cedh_brain import config
+
+    monkeypatch.setattr(config, "tournament_db_path", lambda: tmp_path / "missing.duckdb")
     first, second = deck_file(tmp_path, "a.txt", FIRST), deck_file(tmp_path, "b.txt", SECOND)
     assert script.main([str(first), str(second)]) == 1
     path = tmp_path / "data" / "topdeck" / "snapshot.jsonl.gz"

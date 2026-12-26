@@ -9,7 +9,7 @@ from cedh_brain.cards.store import CardStore
 from cedh_brain.commanders import commander_label, commander_names
 from cedh_brain.deck import CardEntry, Deck
 from cedh_brain.deckstats.tags import tag_card
-from cedh_brain.field.associations import builds, staple_cards
+from cedh_brain.field.associations import field_builds, staple_cards
 from cedh_brain.field.field import BASIC_LANDS, build_field, windowed
 from cedh_brain.fieldstats import commander_entries
 from cedh_brain.snapshot import Snapshot, front_face, is_complete
@@ -168,7 +168,7 @@ def build_draft(
     }
     if not rows:
         return {**empty, "reason": "n/a (no complete lists for this commander in the window)"}
-    grouped = builds(field, min_size=1 if len(field) < 25 else 25) if field.entries else ()
+    grouped = field_builds(field) if field.entries else ()
     if not grouped:
         return {**empty, "reason": "n/a (no build could be formed)"}
     chosen = next((build for build in grouped if build.label == build_label), None) if build_label else grouped[0]
