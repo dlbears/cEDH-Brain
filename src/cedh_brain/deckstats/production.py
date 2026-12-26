@@ -15,6 +15,11 @@ _ANY_COLOR = re.compile(r"any colou?r", re.I)
 _ADD_SYMBOLS = re.compile(r"\bAdd ((?:\{[WUBRGC]\})+)", re.I)
 _SYMBOL = re.compile(r"\{([WUBRGC])\}")
 _LAND_TYPE = re.compile(r"\b(" + "|".join(BASIC_TYPES) + r")\b")
+_LAND_WORD = re.compile(r"\blands?\b", re.I)
+_BASIC_WORD = re.compile(r"\bbasic\b", re.I)
+_BASIC_LAND_TYPE = re.compile(r"basic land types?", re.I)
+_YOUR_LIBRARY = re.compile(r"search your library", re.I)
+_INTO_HAND = re.compile(r"into your hand", re.I)
 
 
 def commander_identity(deck: ResolvedDeck) -> tuple[str, ...]:
@@ -70,14 +75,31 @@ def land_subtypes(data: CardData) -> frozenset[str]:
     return frozenset(found)
 
 
+def searches_library_for_land(data: CardData) -> bool:
+    """True when this card searches its controller's library for a land."""
+    text = data.oracle_text or ""
+    if not _YOUR_LIBRARY.search(text):
+        return False
+    return bool(_LAND_WORD.search(text) or _LAND_TYPE.search(text))
+
+
+def is_fetch_land(data: CardData) -> bool:
+    """A land whose mana comes from the land it finds, not from its own tap ability."""
+    if not data.is_land or raw_production(data):
+        return False
+    text = data.oracle_text or ""
+    if _INTO_HAND.search(text) or "landcycling" in text.casefold():
+        return False
+    return searches_library_for_land(data)
+
+
 def fetch_targets(fetch: CardData, lands: list[CardData]) -> tuple[str, ...]:
-    """Lands in this list that ``fetch`` can find: matching basic land types, or basics."""
-    text = fetch.oracle_text or ""
-    folded = text.casefold()
-    if "search your library" not in folded or "land" not in folded:
+    """Lands in this list that ``fetch`` can find: matching basic land types, basics, or any land."""
+    if not searches_library_for_land(fetch):
         return ()
+    text = fetch.oracle_text or ""
     wanted = tuple(dict.fromkeys(_LAND_TYPE.findall(text)))
-    basic_only = "basic" in folded
+    basic_only = bool(_BASIC_WORD.search(text)) and not _BASIC_LAND_TYPE.search(text)
     found: list[str] = []
     for land in lands:
         name = front_face(land.name)
@@ -94,4 +116,4 @@ def _fetchable(land: CardData, wanted: tuple[str, ...], basic_only: bool) -> boo
         return False
     if wanted:
         return bool(land_subtypes(land) & set(wanted))
-    return basic_only
+    return True

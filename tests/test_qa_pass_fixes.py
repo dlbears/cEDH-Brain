@@ -4,6 +4,7 @@ from pathlib import Path
 from cedh_brain.deckstats.hands import hand_odds
 from cedh_brain.deckstats.mana import mana_analysis
 from cedh_brain.deckstats.playable import playable_sources
+from cedh_brain.deckstats.production import fetch_targets
 from cedh_brain.field.associations import field_builds
 from cedh_brain.field.draft import build_draft
 from cedh_brain.field.field import build_field
@@ -129,6 +130,59 @@ def test_fetchlands_only_find_lands_with_matching_basic_types():
     assert "Ancient Tomb" not in mana.lands_without_production
 
 
+FETCHLANDS = {
+    "Flooded Strand": "Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.",
+    "Polluted Delta": "Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.",
+    "Scalding Tarn": "Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.",
+    "Misty Rainforest": "Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.",
+    "Windswept Heath": "Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.",
+    "Wooded Foothills": "Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.",
+    "Bloodstained Mire": "Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.",
+    "Arid Mesa": "Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.",
+    "Marsh Flats": "Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle.",
+    "Verdant Catacombs": "Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.",
+}
+
+
+def test_every_fetchland_is_a_fetch_when_a_matching_basic_is_in_the_list():
+    commanders = (resolved_card("Kinnan, Bonder Prodigy", data=card("Kinnan, Bonder Prodigy", type_line="Legendary Creature", color_identity=("G", "U"))),)
+    basics = (
+        card("Plains", type_line="Basic Land — Plains", produced_mana=("W",)),
+        card("Island", type_line="Basic Land — Island", produced_mana=("U",)),
+        card("Swamp", type_line="Basic Land — Swamp", produced_mana=("B",)),
+        card("Mountain", type_line="Basic Land — Mountain", produced_mana=("R",)),
+        card("Forest", type_line="Basic Land — Forest", produced_mana=("G",)),
+    )
+    for name, text in FETCHLANDS.items():
+        fetch = card(name, type_line="Land", oracle_text=f"{{T}}, Pay 1 life, Sacrifice {name}: {text}")
+        deck = resolved_deck(commanders, tuple(resolved_card(data.name, data=data) for data in (fetch, *basics)))
+        row = {item["name"]: item for item in playable_sources(deck)["rows"]}[name]
+        assert row["kind"] == "fetch", name
+        assert row["colors"], name
+
+
+def test_mana_lands_that_search_stay_mana_sources():
+    commanders = (resolved_card("Kinnan, Bonder Prodigy", data=card("Kinnan, Bonder Prodigy", type_line="Legendary Creature", color_identity=("G", "U"))),)
+    forest = card("Forest", type_line="Basic Land — Forest", produced_mana=("G",))
+    ash = card(
+        "Ash Barrens",
+        type_line="Land",
+        produced_mana=("C",),
+        oracle_text="{T}: Add {C}.\nBasic landcycling {1} ({1}, Discard this card: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.)",
+    )
+    cave = card(
+        "Urza's Cave",
+        type_line="Land",
+        produced_mana=("C",),
+        oracle_text="{T}: Add {C}.\n{3}, {T}, Sacrifice Urza's Cave: Search your library for a land card, put it onto the battlefield, then shuffle.",
+    )
+    deck = resolved_deck(commanders, tuple(resolved_card(data.name, data=data) for data in (ash, cave, forest)))
+    rows = {row["name"]: row for row in playable_sources(deck)["rows"]}
+    assert rows["Ash Barrens"]["kind"] != "fetch" and rows["Ash Barrens"]["kind"] != "fetch_depleted"
+    assert rows["Urza's Cave"]["kind"] != "fetch" and rows["Urza's Cave"]["kind"] != "fetch_depleted"
+    assert fetch_targets(cave, [cave, forest]) == ("Forest",)
+
+
 def test_window_coverage_counts_this_commanders_complete_lists(tmp_path):
     kinnan = Standing("a", "a", 1, 0, 0, (KINNAN,), (("Forest", "0c", 99),))
     other = Standing("b", "b", 1, 0, 0, ("Other",), (("Forest", "0c", 99),))
@@ -159,12 +213,16 @@ def test_meta_and_draft_share_build_labels_for_a_small_field():
             assert chosen["reason"] != "n/a (build other is not in this window)"
 
 
-def test_threat_payload_reports_the_commanders_own_list_count(tmp_path):
+def test_threat_payload_keeps_window_list_count_on_decks_with_list(tmp_path):
     report = threat_analysis(Snapshot(PAIRS), ["Thrasios, Triton Hero / Tymna the Weaver"], cache_dir=tmp_path, fetch=lambda *a, **k: b'{"results":{"included":[]}}', since_days=None)
+    threat = report.threats[0]
     payload = report.to_dict()["threats"][0]
-    assert payload["decks_with_list"] == payload["field_decks"]
-    assert payload["complete_lists_in_window"] >= payload["field_decks"]
-    assert payload["decks_with_list"] != payload["complete_lists_in_window"] or payload["field_decks"] == payload["complete_lists_in_window"]
+    assert payload["field_decks"] == threat.field_decks
+    assert payload["decks_with_list"] == threat.decks_with_list
+    assert payload["complete_lists_in_window"] == threat.decks_with_list
+    assert payload["decks_with_list"] >= payload["field_decks"]
+    printed = "\n".join(line for _, _, lines in report.sections() for line in lines)
+    assert f"{threat.field_decks} of {threat.decks_with_list} complete lists in the window" in printed
 
 
 def test_spellbook_import_warns_that_sideboards_are_left_out():

@@ -39,7 +39,9 @@ def test_a_spell_land_back_counts_once_and_a_fetch_needs_a_target():
         produced_mana=("U",),
     )
     fetch = card("Flooded Strand", oracle_text="Search your library for a Plains or Island card.")
+    heath = card("Windswept Heath", oracle_text="Search your library for a Forest or Plains card.")
     island = card("Island", type_line="Basic Land — Island", front_type_line="Basic Land — Island", produced_mana=("U",))
+    forest = card("Forest", type_line="Basic Land — Forest", front_type_line="Basic Land — Forest", produced_mana=("G",))
     report = playable_sources(resolved(
         [("Kinnan, Bonder Prodigy", kinnan)],
         [("Glasspool Mimic // Glasspool Shore", 1, mdfc), ("Flooded Strand", 1, fetch), ("Island", 1, island)],
@@ -47,6 +49,11 @@ def test_a_spell_land_back_counts_once_and_a_fetch_needs_a_target():
     kinds = {row["name"]: row["kind"] for row in report["rows"]}
     assert kinds["Glasspool Mimic // Glasspool Shore"] == "land_back_option"
     assert kinds["Flooded Strand"] == "fetch"
+    heath_report = playable_sources(resolved(
+        [("Kinnan, Bonder Prodigy", kinnan)],
+        [("Windswept Heath", 1, heath), ("Forest", 1, forest)],
+    ))
+    assert {row["name"]: row["kind"] for row in heath_report["rows"]}["Windswept Heath"] == "fetch"
     depleted = playable_sources(resolved([("Kinnan, Bonder Prodigy", kinnan)], [("Flooded Strand", 1, fetch)]))
     assert {row["name"]: row["kind"] for row in depleted["rows"]}["Flooded Strand"] == "fetch_depleted"
 

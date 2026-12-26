@@ -172,7 +172,7 @@ def coverage_text(covered: WindowCoverage) -> str:
         f"{_count(covered.tournaments, 'tournament', 'tournaments')}, "
         f"{_count(covered.entries, 'entry', 'entries')}, "
         f"{_count(covered.commander_entries, 'entry naming this commander', 'entries naming this commander')}, "
-        f"{_count(covered.complete_decks, 'complete deck', 'complete decks')}, "
+        f"{_count(covered.complete_decks, 'complete deck of this commander', 'complete decks of this commander')}, "
         f"{_count(covered.known_cut_tournaments, 'tournament with a known top cut', 'tournaments with a known top cut')} "
         "(exact)"
     )
