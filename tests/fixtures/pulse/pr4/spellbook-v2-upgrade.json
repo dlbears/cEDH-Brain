@@ -1,0 +1,39 @@
+{
+  "timestamp": "2026-12-20T00:00:00Z",
+  "version": "5.4.1",
+  "variants": [
+    {
+      "id": "129-4131",
+      "status": "OK",
+      "identity": "GU",
+      "uses": [
+        {"card": {"name": "Kinnan, Bonder Prodigy", "oracleId": "oid-kinnan"}, "quantity": 1, "mustBeCommander": true},
+        {"card": {"name": "Basalt Monolith", "oracleId": "oid-basalt"}, "quantity": 1, "mustBeCommander": false}
+      ],
+      "requires": [],
+      "produces": [{"feature": {"name": "Infinite colorless mana"}}],
+      "manaNeeded": "",
+      "easyPrerequisites": "",
+      "notablePrerequisites": "",
+      "legalities": {"commander": true},
+      "description": "Untap Basalt Monolith with Kinnan's extra mana."
+    },
+    {
+      "id": "129-9001",
+      "status": "OK",
+      "identity": "GU",
+      "uses": [
+        {"card": {"name": "Kinnan, Bonder Prodigy", "oracleId": "oid-kinnan"}, "quantity": 1, "mustBeCommander": true},
+        {"card": {"name": "Tideglass Engine", "oracleId": "oid-tideglass"}, "quantity": 1, "mustBeCommander": false}
+      ],
+      "requires": [],
+      "produces": [{"feature": {"name": "Infinite colorless mana"}}],
+      "manaNeeded": "",
+      "easyPrerequisites": "",
+      "notablePrerequisites": "",
+      "legalities": {"commander": true},
+      "description": "Reviewed line using the new nonland mana producer."
+    }
+  ],
+  "aliases": []
+}
