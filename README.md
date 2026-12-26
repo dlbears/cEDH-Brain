@@ -41,7 +41,7 @@ and the standings read from them. Everything else the tool downloads lives in th
 | `cards/` | Scryfall card data and rulings, one file per card | fetched on first use, then cached |
 | `combos/` | Commander Spellbook answers | fetched on first use, then cached |
 | `decks/`, `suggestions/` | your saved decks, versions and suggestions | written by the page and by `scripts/suggest.py` |
-| `rules/comprehensive-rules.txt` | the Magic Comprehensive Rules | you save it by hand (below) |
+| `rules/comprehensive-rules.txt` | the Magic Comprehensive Rules | Pulse rules watch, or a hand-saved copy (below) |
 
 ### Tournament data
 
@@ -106,9 +106,11 @@ its combos (one request). Both answers are cached.
 
 ### Comprehensive Rules
 
-The judge agent and `scripts/card_rules.py --rule NUMBER` quote rules from a saved copy. The tool never fetches it.
-Download the TXT version from `magic.wizards.com/en/rules` and save it as `rules/comprehensive-rules.txt` in the data
-folder. Without it, a rule lookup prints `n/a` with the reason; card text and rulings still work.
+The judge agent and `scripts/card_rules.py --rule NUMBER` quote rules from a saved copy at
+`rules/comprehensive-rules.txt` in the data folder. Pulse can refresh that copy from the official Wizards TXT
+after a validated HTTPS redirect; a truncated or failed download keeps the last good dated copy. You can still
+download the TXT version from `magic.wizards.com/en/rules` and save it there by hand. Without a copy, a rule
+lookup prints `n/a` with the reason; card text and rulings still work.
 
 ## Run
 
@@ -122,6 +124,7 @@ uv run scripts/package_analysis.py --commander NAME --include CARD
 uv run scripts/threat_analysis.py --commander NAME [--commander NAME ...]
 uv run scripts/card_rules.py CARD [--rule NUMBER]
 uv run scripts/serve.py                         # the local page, on 127.0.0.1:8765 only
+uv run scripts/pulse_replay.py                  # commander histories from the archive; chat stays off
 ```
 
 `DECK` is a Moxfield, Archidekt or EDHTop16 link, a path to a text file, or `-` for text on standard input. In a text
@@ -144,8 +147,11 @@ More:
   its flags and what it prints.
 - [docs/superpowers/specs/2026-12-09-cedh-brain-design.md](docs/superpowers/specs/2026-12-09-cedh-brain-design.md):
   the design.
-- [Commander intelligence plan](docs/commander-intelligence.plan.md): proposed commander histories, discussion
-  search and optional saved-deck comparisons. This is a design, not an enabled data source.
+- [Commander intelligence plan](docs/commander-intelligence.plan.md): commander histories, discussion
+  search and optional saved-deck comparisons. Local archive replay is available with
+  `uv run scripts/pulse_replay.py`. Result refresh, rules watch and fixture retrieval from Wave 1
+  are in this tree; later stages in that plan are not enabled.
+- [Pulse result feeds](docs/pulse-feeds.md): the 48-hour TopDeck and EDHTop16 refresh, and what each adapter may use.
 
 ## Test and lint
 
@@ -180,14 +186,22 @@ Details, and why the tools' tree-sitter packages are pinned, are in
 The tool is a polite guest on other people's sites. Anyone working on it, person or agent, keeps to these rules:
 
 - **Documented sources only.** TopDeck.gg and EDHTop16 (tournaments; the database is scraped from their pages),
-  Scryfall (cards and rulings) and Commander Spellbook (combos, and reading Moxfield and Archidekt links). EDHTop16
-  decklist pages are also read one at a time when you paste their link.
+  Scryfall (cards, rulings, Commander banned search, manifest and Oracle Cards/Rulings bulk), Commander Spellbook
+  (combos, and reading Moxfield and Archidekt links), the public Bluesky author feed for Magic official posts, and
+  the Wizards-hosted Comprehensive Rules TXT reached through Academy Ruins `/link/cr`. EDHTop16 decklist pages are
+  also read one at a time when you paste their link. Official Wizards announcement pages are linked, not crawled.
+- **Pulse result refresh.** When Pulse is enabled, the same TopDeck.gg API key may discover completed EDH events
+  and fetch public lists on a 48-hour batch. EDHTop16 is used only through the existing approved bearer path, to
+  reconcile known tournament IDs and missing lists. Permitted use is public event data for local commander
+  histories, with visible TopDeck.gg credit. Pulse does not scrape pages, open a staff view, store contact or
+  Discord identifiers, or match players across events. Details: [Pulse result feeds](docs/pulse-feeds.md).
 - **Never call cedh.io.** Its numbers were used as a reference from pages saved by hand; the tool does not request
   anything from it.
 - **Sparse, read-only requests at human volume.** Scryfall requests are at least 0.25 seconds apart and batched 75
-  cards at a time. TopDeck.gg API requests are 13 seconds apart. The tournament scraper requests one page at a time
-  and waits two seconds, and a page already in the database is not asked for again. Answers are cached, and a cached
-  answer is not asked for again unless you pass a refresh flag.
+  cards at a time. Pulse card watch is stricter: search and collection stay at most two requests a second, and the
+  manifest stays at most ten requests a minute. TopDeck.gg API requests are 13 seconds apart. The tournament scraper
+  requests one page at a time and waits two seconds, and a page already in the database is not asked for again.
+  Answers are cached, and a cached answer is not asked for again unless you pass a refresh flag.
 - **A named client and visible credit.** Every request carries the user agent `cedh-brain/0.1 (local personal deck
   tool)`, and every report credits its sources.
 - **No login-gated or quota-limited feature is automated.**
@@ -203,7 +217,7 @@ each page in the database. Nothing calls cedh.io.
 | Path | Holds |
 |---|---|
 | `src/cedh_brain/` | the library: importers, card store, deck statistics, field analyses, saved decks, the local server and page |
-| `scripts/` | the command-line entry points |
+| `scripts/` | the command-line entry points, including `scripts/pulse.py` for the 48-hour results tick |
 | `tests/` | the test suite and its fixtures |
 | `docs/` | the user guide, the design, the build plans and the notes from live checks |
 | `.omp/` | the chat skill and the judge and builder agents |
