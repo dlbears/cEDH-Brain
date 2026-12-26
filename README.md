@@ -122,6 +122,7 @@ uv run scripts/package_analysis.py --commander NAME --include CARD
 uv run scripts/threat_analysis.py --commander NAME [--commander NAME ...]
 uv run scripts/card_rules.py CARD [--rule NUMBER]
 uv run scripts/serve.py                         # the local page, on 127.0.0.1:8765 only
+uv run scripts/pulse_replay.py                  # commander histories from the archive; chat stays off
 ```
 
 `DECK` is a Moxfield, Archidekt or EDHTop16 link, a path to a text file, or `-` for text on standard input. In a text
@@ -144,8 +145,9 @@ More:
   its flags and what it prints.
 - [docs/superpowers/specs/2026-12-09-cedh-brain-design.md](docs/superpowers/specs/2026-12-09-cedh-brain-design.md):
   the design.
-- [Commander intelligence plan](docs/commander-intelligence.plan.md): proposed commander histories, discussion
-  search and optional saved-deck comparisons. This is a design, not an enabled data source.
+- [Commander intelligence plan](docs/commander-intelligence.plan.md): commander histories, discussion
+  search and optional saved-deck comparisons. Local archive replay is available with
+  `uv run scripts/pulse_replay.py`. Later stages in that plan are not enabled.
 
 ## Test and lint
 

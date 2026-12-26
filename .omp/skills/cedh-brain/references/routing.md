@@ -30,6 +30,7 @@ Notes:
 | How does one card perform in a commander's field? | `scripts/package_analysis.py --commander "Commander" --include "Card Name" [window flags]` (one card as `--include`, the filter and the comparison of decks that hold it) | as above |
 | What do pod players bring? Each commander's combos, play rates, win conditions and shared combos | `scripts/threat_analysis.py --commander NAME [--commander NAME ...] [window flags] [--top N] [--refresh-combos] [--json] [--data DIR]` (give `--commander` 1 to 4 times) | Filter [exact]; Commander N: NAME sections [counted]; Shared combos [counted] |
 | Field statistics and the snapshot check against a saved page | `scripts/topdeck_compare.py --commander NAME [--snapshot PATH] [--reference-entries N] [--reference-days N] [--since-days N] [--min-players N]` (text only) | snapshot span, entries, selection gap, comparison with the saved page |
+| Dated commander histories from the archive, with an editable watchlist | `scripts/pulse_replay.py [--commander NAME] [--as-of UNIX] [--seed] [--add NAME] [--remove NAME] [--pause NAME] [--pin NAME] [--json] [--data DIR]` | named and complete counts, inclusion movement, variants; chat stays off |
 
 Notes:
 - `package_analysis.py` without `--include` or `--exclude` refuses a whole deck: name at least one card. With `--deck`,
