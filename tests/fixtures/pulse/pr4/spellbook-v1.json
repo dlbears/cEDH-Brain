@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-12-18T00:00:00Z",
+  "version": "5.4.0",
+  "variants": [
+    {
+      "id": "129-4131",
+      "status": "OK",
+      "identity": "GU",
+      "uses": [
+        {"card": {"name": "Kinnan, Bonder Prodigy", "oracleId": "oid-kinnan"}, "quantity": 1, "mustBeCommander": true},
+        {"card": {"name": "Basalt Monolith", "oracleId": "oid-basalt"}, "quantity": 1, "mustBeCommander": false}
+      ],
+      "requires": [],
+      "produces": [{"feature": {"name": "Infinite colorless mana"}}],
+      "manaNeeded": "",
+      "easyPrerequisites": "",
+      "notablePrerequisites": "",
+      "legalities": {"commander": true},
+      "description": "Untap Basalt Monolith with Kinnan's extra mana."
+    }
+  ],
+  "aliases": []
+}

@@ -1,0 +1,84 @@
+{
+  "timestamp": "2026-12-21T00:00:00Z",
+  "version": "5.4.1-blockers",
+  "variants": [
+    {
+      "id": "template-line",
+      "status": "OK",
+      "identity": "GU",
+      "uses": [
+        {"card": {"name": "Kinnan, Bonder Prodigy", "oracleId": "oid-kinnan"}, "quantity": 1, "mustBeCommander": true},
+        {"card": {"name": "Freed from the Real", "oracleId": "oid-fftr"}, "quantity": 1, "mustBeCommander": false}
+      ],
+      "requires": [
+        {"quantity": 1, "template": {"name": "Mana Dork", "scryfallQuery": "t:creature o:tap"}}
+      ],
+      "produces": [{"feature": {"name": "Infinite blue mana"}}],
+      "manaNeeded": "",
+      "easyPrerequisites": "",
+      "notablePrerequisites": "",
+      "legalities": {"commander": true}
+    },
+    {
+      "id": "white-line",
+      "status": "OK",
+      "identity": "W",
+      "uses": [
+        {"card": {"name": "Heliod, Sun-Crowned", "oracleId": "oid-heliod"}, "quantity": 1, "mustBeCommander": false},
+        {"card": {"name": "Walking Ballista", "oracleId": "oid-ballista"}, "quantity": 1, "mustBeCommander": false}
+      ],
+      "requires": [],
+      "produces": [{"feature": {"name": "Win the game"}}],
+      "manaNeeded": "{1}{W}",
+      "easyPrerequisites": "",
+      "notablePrerequisites": "",
+      "legalities": {"commander": true}
+    },
+    {
+      "id": "cost-line",
+      "status": "OK",
+      "identity": "GU",
+      "uses": [
+        {"card": {"name": "Kinnan, Bonder Prodigy", "oracleId": "oid-kinnan"}, "quantity": 1, "mustBeCommander": true},
+        {"card": {"name": "Thrasios, Triton Hero", "oracleId": "oid-thrasios"}, "quantity": 1, "mustBeCommander": false}
+      ],
+      "requires": [],
+      "produces": [{"feature": {"name": "Win the game"}}],
+      "manaNeeded": "{5}{G}{U}",
+      "easyPrerequisites": "",
+      "notablePrerequisites": "",
+      "legalities": {"commander": true}
+    },
+    {
+      "id": "prereq-line",
+      "status": "OK",
+      "identity": "GU",
+      "uses": [
+        {"card": {"name": "Kinnan, Bonder Prodigy", "oracleId": "oid-kinnan"}, "quantity": 1, "mustBeCommander": true},
+        {"card": {"name": "Basalt Monolith", "oracleId": "oid-basalt"}, "quantity": 1, "mustBeCommander": false}
+      ],
+      "requires": [],
+      "produces": [{"feature": {"name": "Win the game"}}],
+      "manaNeeded": "",
+      "easyPrerequisites": "",
+      "notablePrerequisites": "Kinnan does not have summoning sickness.",
+      "legalities": {"commander": true}
+    },
+    {
+      "id": "ready-line",
+      "status": "OK",
+      "identity": "GU",
+      "uses": [
+        {"card": {"name": "Kinnan, Bonder Prodigy", "oracleId": "oid-kinnan"}, "quantity": 1, "mustBeCommander": true},
+        {"card": {"name": "Tideglass Engine", "oracleId": "oid-tideglass"}, "quantity": 1, "mustBeCommander": false}
+      ],
+      "requires": [],
+      "produces": [{"feature": {"name": "Win the game"}}],
+      "manaNeeded": "",
+      "easyPrerequisites": "",
+      "notablePrerequisites": "",
+      "legalities": {"commander": true}
+    }
+  ],
+  "aliases": []
+}

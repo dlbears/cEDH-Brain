@@ -1,0 +1,26 @@
+{
+  "timestamp": "2026-12-22T00:00:00Z",
+  "version": "5.4.2",
+  "variants": [
+    {
+      "id": "129-4131",
+      "status": "OK",
+      "identity": "GU",
+      "uses": [
+        {"card": {"name": "Kinnan, Bonder Prodigy", "oracleId": "oid-kinnan"}, "quantity": 1, "mustBeCommander": true},
+        {"card": {"name": "Basalt Monolith", "oracleId": "oid-basalt"}, "quantity": 1, "mustBeCommander": false}
+      ],
+      "requires": [],
+      "produces": [{"feature": {"name": "Infinite colorless mana"}}],
+      "manaNeeded": "",
+      "easyPrerequisites": "",
+      "notablePrerequisites": "",
+      "legalities": {"commander": true},
+      "description": "Canonical Basalt line after the alias merge."
+    }
+  ],
+  "aliases": [
+    {"id": "129-4131-old", "variant": "129-4131"},
+    {"id": "basalt-kinnan-legacy", "variant": "129-4131"}
+  ]
+}
