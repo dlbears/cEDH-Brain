@@ -20,7 +20,7 @@ from cedh_brain.commanders import commander_label, commander_names
 from cedh_brain.deck import Deck
 from cedh_brain.deckstats.composition import composition
 from cedh_brain.fetch import fetch as default_fetch
-from cedh_brain.field.associations import Build, builds, card_pairs, combo_associations, staple_cards
+from cedh_brain.field.associations import Build, card_pairs, combo_associations, field_builds, staple_cards
 from cedh_brain.field.composition import FieldComposition, Spread, field_composition
 from cedh_brain.field.deck_combos import DeckCombos, deck_combo_lines, deck_combos, deck_combos_dict, load_deck_combos
 from cedh_brain.field.field import CommanderField, build_field, normalise_cards, windowed
@@ -35,7 +35,7 @@ from cedh_brain.field.safeguards import FamilyResult
 from cedh_brain.importers.load import load_deck
 from cedh_brain.importers.spellbook import ImportFailed
 from cedh_brain.legality import legality_warnings
-from cedh_brain.snapshot import Snapshot
+from cedh_brain.snapshot import Snapshot, front_face
 
 WEAK_FIELD = 100
 NO_RATINGS = 30
@@ -85,6 +85,7 @@ class RatingReport:
     deck_combos: DeckCombos | None = None
     coverage: WindowCoverage | None = None
     slices: CommanderSlices | None = None
+    nonland_cards: tuple[str, ...] = ()
 
     # ---- text
 
@@ -578,6 +579,25 @@ def rating_row_dict(stat: CardStat) -> dict:
     }
 
 
+def _nonland_names(resolved, commanders) -> tuple[str, ...]:
+    """Unique main-deck nonland names, commanders excluded."""
+    names: list[str] = []
+    banned = set(commanders)
+    for card in resolved.cards:
+        if card.data is not None and card.data.is_land:
+            continue
+        name = front_face(card.entry.name)
+        if name not in banned and name not in names:
+            names.append(name)
+    return tuple(names)
+
+
+def _cards_analysed(report: RatingReport) -> dict:
+    names = report.nonland_cards or report.deck_cards
+    analysed = sum(1 for name in names if name in report.stats)
+    return {"analysed": analysed, "total": len(names), "basis": "counted", "scope": "nonland cards"}
+
+
 def _to_dict(report: RatingReport) -> dict:
     field = report.field
     start, end = field.snapshot_span if field.snapshot_span else (None, None)
@@ -609,7 +629,7 @@ def _to_dict(report: RatingReport) -> dict:
         ],
         "ratings": [rating_row_dict(stat) for stat in report.stats.values()],
         "deck_rating": deck_rating_summary({name: stat.rating for name, stat in report.stats.items()}),
-        "cards_analysed": {"analysed": len(report.stats), "total": len(report.deck_cards), "basis": "counted"},
+        "cards_analysed": _cards_analysed(report),
         "insights": {
             "high_performers": [_insight_dict(item) for item in groups.high_performers],
             "hidden_gems": [_insight_dict(item) for item in groups.hidden_gems],
@@ -702,7 +722,7 @@ def rating_report_of(
     deck_report: ComboReport | None = None
     if len(field) >= NO_RATINGS:
         pairs = card_pairs(field)
-        group_builds = builds(field)
+        group_builds = field_builds(field)
         combos, combos_unavailable = _pool_associations(field, combo_cache, fetch, refresh_combos)
         deck_report, deck_unavailable = load_deck_combos(deck, combo_cache, fetch, refresh_combos)
         own = deck_combos(field, deck, deck_report, deck_unavailable)
@@ -718,6 +738,7 @@ def rating_report_of(
         field=field,
         since_days=since_days,
         deck_cards=tuple(sorted(normalised)),
+        nonland_cards=_nonland_names(resolved, commanders),
         stats=stats,
         groups=groups,
         pairs=pairs,

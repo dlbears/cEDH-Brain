@@ -5,9 +5,9 @@ import re
 from dataclasses import dataclass, field
 
 from cedh_brain.cards.resolve import ResolvedDeck
+from cedh_brain.deckstats.production import COLORS, commander_identity, produced_colors, raw_production
 from cedh_brain.deckstats.tags import is_free
 
-COLORS = ("W", "U", "B", "R", "G")
 _SYMBOL = re.compile(r"\{([^}]*)\}")
 
 
@@ -58,26 +58,25 @@ def _commander_pips(deck: ResolvedDeck) -> dict[str, int]:
     return totals
 
 
-def _colors_of(data) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(color for color in data.produced_mana if color in COLORS))
-
-
 def _sources(deck: ResolvedDeck) -> tuple[dict[str, int], dict[str, int], tuple[str, ...]]:
     lands = _zero_counts()
     others = _zero_counts()
     without_production: list[str] = []
+    identity = commander_identity(deck)
     for resolved in deck.cards:
         data = resolved.data
         if data is None:
             continue
         quantity = resolved.entry.quantity
+        produced = raw_production(data)
+        colors = produced_colors(data, identity)
         if data.is_land:
-            if not data.produced_mana and resolved.entry.name not in without_production:
+            if not produced and resolved.entry.name not in without_production:
                 without_production.append(resolved.entry.name)
-            for color in _colors_of(data):
+            for color in colors:
                 lands[color] += quantity
         elif not data.back_is_land:
-            for color in _colors_of(data):
+            for color in colors:
                 others[color] += quantity
     return lands, others, tuple(without_production)
 
@@ -110,6 +109,7 @@ class ManaAnalysis:
     hybrid_cards: tuple[str, ...] = ()
     lands_without_production: tuple[str, ...] = ()
     free_spell_pips: dict[str, int] = field(default_factory=dict)
+    identity: tuple[str, ...] = ()
     basis: str = "exact"
     missing: tuple[str, ...] = ()
 
@@ -130,5 +130,6 @@ def mana_analysis(deck: ResolvedDeck) -> ManaAnalysis:
         hybrid_cards=hybrid_cards,
         lands_without_production=without_production,
         free_spell_pips=_free_spell_pips(deck),
+        identity=commander_identity(deck),
         missing=deck.missing,
     )

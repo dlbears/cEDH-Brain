@@ -95,7 +95,10 @@ def test_a_text_file_without_a_section_title_is_a_usage_error(snapshot, capsys):
     assert stop.value.code == 2
 
 
-def test_a_missing_snapshot_exits_one_with_the_message(tmp_path, capsys):
+def test_a_missing_snapshot_exits_one_with_the_message(tmp_path, capsys, monkeypatch):
+    from cedh_brain import config
+
+    monkeypatch.setattr(config, "tournament_db_path", lambda: tmp_path / "missing.duckdb")
     path = deck_file(tmp_path, TEXT)
     code, _, err = run([str(path)], capsys)
     assert code == 1

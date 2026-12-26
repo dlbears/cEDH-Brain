@@ -22,7 +22,7 @@
     const include = h("textarea", { id: "p-include", name: "include", rows: 4, "aria-label": "Cards every matching deck holds, one per line" }, query.getAll("include").join("\n"));
     const exclude = h("textarea", { id: "p-exclude", name: "exclude", rows: 4, "aria-label": "Cards no matching deck holds, one per line" }, query.getAll("exclude").join("\n"));
     const any = h("textarea", { id: "p-any", name: "any", rows: 4, "aria-label": "Cards shown but never a filter, one per line" }, query.getAll("any").join("\n"));
-    const deck = h("select", { id: "p-deck", name: "deck" }, h("option", { value: "" }, "none"), ...listing.decks.map(d => h("option", { value: d.id, selected: query.get("deck") === d.id }, `${d.name} (${d.commanders})`)));
+    const deck = h("select", { id: "p-deck", name: "deck" }, h("option", { value: "" }, "none"), ...listing.decks.map(d => h("option", { value: d.id, selected: query.get("deck") === d.id }, App.deckOptionLabel(d, listing.decks))));
     const form = h("form", { id: "package-form" },
       h("div", { class: "row" }, h("label", {}, "Commander, or a partner pair as “A / B”", commander), h("label", {}, "Or the commander and cards of a saved deck", deck)),
       h("div", { class: "row" }, h("label", {}, "Include (the deck holds all)", include), h("label", {}, "Exclude (the deck holds none)", exclude), h("label", {}, "Any (shown, never a filter)", any)),
@@ -89,7 +89,7 @@
       ["Matching decks", figure(`${p.matching_decks} of ${p.field_decks}`, "counted", "decks of this commander in the window")],
       ["Share of the field's decks", p.share.value === null ? na("the field has no decks") : figure(pct(p.share.value), "counted")],
       ["Players / games", `${p.players} players, ${p.games} games`],
-      ["Evidence", p.evidence ? h("span", {}, p.evidence, h("span", { class: "sample" }, p.evidence_rule)) : na("no matching decks")]])));
+      ["Evidence", p.evidence ? h("span", { class: "figure" }, h("strong", {}, p.evidence), h("span", { class: "sample" }, p.evidence_rule)) : na("no matching decks")]])));
     if (Object.keys(p.any_decks).length) out.append(table(null, ["Card shown", "Matching decks holding it"], Object.entries(p.any_decks).map(([k, v]) => [k, figure(String(v), "counted")])));
     if (p.never_seen.length) out.append(h("p", { class: "note" }, `Never seen in this commander's decks: ${p.never_seen.join(", ")}`));
     for (const note of p.notes) out.append(h("p", { class: "note" }, note));
@@ -167,7 +167,7 @@
     out.append(h("h2", {}, t.commander), table(null, ["Figure", "Value"], [
       ["Decks of this commander in the window", figure(String(t.field_decks), "counted")],
       ["Decks with a list", figure(String(t.decks_with_list), "counted")],
-      ["Share of complete lists", t.meta_share.value === null ? na("no complete lists") : figure(pct(t.meta_share.value), "counted", "complete lists in the window")]]));
+      ["Meta share", t.meta_share.value === null ? na("no complete lists") : figure(pct(t.meta_share.value), "counted", `${t.field_decks} of ${t.complete_lists_in_window || t.decks_with_list} complete lists in the window`)]]));
     out.append(h("h3", {}, "What this commander's decks can win with"));
     out.append(t.win_conditions_reason ? h("p", {}, na(t.win_conditions_reason)) : t.win_conditions.length ? table(null, ["Win condition", "Combos", "Decks"], t.win_conditions.map(w => [w.feature, figure(String(w.combos), "counted"), figure(String(w.decks), "counted")])) : h("p", {}, na("no win conditions")));
     const c = t.combos;
@@ -218,7 +218,7 @@
 
   App.screens.compare = async (args, query) => {
     const listing = await get("/api/decks");
-    const options = selected => [h("option", { value: "" }, "choose a saved deck"), ...listing.decks.map(d => h("option", { value: d.id, selected: selected && !selected.startsWith("preview:") ? selected === d.id : false }, `${d.name} (${d.commanders})`))];
+    const options = selected => [h("option", { value: "" }, "choose a saved deck"), ...listing.decks.map(d => h("option", { value: d.id, selected: selected && !selected.startsWith("preview:") ? selected === d.id : false }, App.deckOptionLabel(d, listing.decks)))];
 
     /* One slot: a saved deck, or a link or pasted list (which becomes a read-only preview). */
     function slot(which, ref, version) {
@@ -331,7 +331,8 @@
       ["Average mana value of nonlands", a.average_mana_value === null ? na("no nonland cards") : a.average_mana_value.toFixed(2), b.average_mana_value === null ? na("no nonland cards") : b.average_mana_value.toFixed(2)],
       ...[...new Set([...Object.keys(a.types), ...Object.keys(b.types)])].sort().map(k => [k, String(a.types[k] || 0), String(b.types[k] || 0)])]));
     out.append(h("div", { class: "cols" }, Charts.curve(denseCurve(a), []), Charts.curve(denseCurve(b), [])));
-    out.append(h("h2", {}, "Categories"), table(null, ["", "First", "Second"], Object.keys(r.tags.first.counts).map(k => [k, String(r.tags.first.counts[k]), String(r.tags.second.counts[k])])));
+    const tagLabel = key => (r.tags.first.labels && r.tags.first.labels[key]) || ({ counterspell: "Counterspells", removal: "Removal", ramp: "Ramp", draw: "Card draw", free: "Free spells", free_always: "Free spells (always)", free_conditional: "Free spells (conditional)" }[key] || key.replaceAll("_", " "));
+    out.append(h("h2", {}, "Categories"), table(null, ["", "First", "Second"], Object.keys(r.tags.first.counts).map(k => [tagLabel(k), String(r.tags.first.counts[k]), String(r.tags.second.counts[k])])));
     out.append(h("h2", {}, "Combos"));
     if (!r.combos) out.append(h("p", {}, na("combos are unavailable for at least one deck")));
     else {
@@ -374,12 +375,12 @@
     App.setProvenance(report.provenance);
     const rows = report.rows.map(row => [
       h("a", { href: `#/meta/${enc(row.commander)}` }, row.commander),
-      row.share === null ? na("no named entries") : figure(pct(row.share), "counted", `${row.participation} named entries`),
+      row.share === null ? na("no named entries") : figure(pct(row.share), "counted", `${row.participation} named ${row.participation === 1 ? "entry" : "entries"}`),
       figure(String(row.decks), "counted", "complete lists"),
       row.win === null ? na("no games") : figure(pct(row.win), "counted", `${row.games} games`),
       row.draw === null ? na("no games") : figure(pct(row.draw), "counted"),
       row.conversion === null ? na("no known cut") : figure(row.conversion.toFixed(0), "estimate"),
-      `${row.coverage.complete_decks} of ${row.coverage.commander_entries}`,
+      `${row.coverage.complete_decks} of ${row.coverage.commander_entries} lists`,
     ]);
     const pager = h("p", { class: "row" },
       offset > 0 ? h("a", { href: `#/meta?q=${enc(q)}&sort=${enc(sort)}&offset=${Math.max(0, offset - report.limit)}` }, "Previous") : "",
@@ -475,7 +476,7 @@
       body.push(h("p", { id: "draft-abstain" }, na((report.reason || "abstained").replace(/^n\/a \(|\)$/g, ""))));
       return h("div", {}, body);
     }
-    body.push(h("p", { id: "draft-summary" }, `${report.card_count} cards including ${report.commander} from ${report.representative.tournament}. Build ${report.build}.`),
+    body.push(h("p", { id: "draft-summary", class: "metric-line" }, `${report.card_count} cards including ${report.commander} from ${report.representative.tournament}. Build ${report.build}.`),
       h("p", { class: "muted" }, report.note));
     body.push(h("div", { class: "tablewrap" }, table(null, ["Card", "Qty", "Origin", "Field", "Build", "Players", "Alternatives"],
       report.slots.map(slot => [
@@ -486,7 +487,7 @@
       ]))));
     const held = report.held_out;
     body.push(h("h2", {}, "Held-out package coverage"),
-      h("p", {}, "Draft ", held.draft.jaccard === undefined ? na(held.draft.reason || "no held-out lists") : figure(held.draft.jaccard.toFixed(2), "counted", `${held.draft.held_out_lists} lists`),
+      h("p", { class: "metric-line" }, "Draft ", held.draft.jaccard === undefined ? na(held.draft.reason || "no held-out lists") : figure(held.draft.jaccard.toFixed(2), "counted", `${held.draft.held_out_lists} lists`),
         " · popularity baseline ", held.popularity.jaccard === undefined ? na(held.popularity.reason || "no held-out lists") : figure(held.popularity.jaccard.toFixed(2), "counted")),
       h("p", { class: "muted" }, held.note));
     if (report.unresolved && report.unresolved.length) body.push(h("p", { class: "note" }, `Unresolved evidence: ${report.unresolved.join(", ")}`));
@@ -500,7 +501,7 @@
         h("h3", {}, `Swap ${proposal.remove.join(", ")} for ${proposal.add.join(", ")}`),
         proposal.supported ? h("p", {}, `Players ${proposal.left.players} vs ${proposal.right.players}. Pilot overlap ${proposal.pilot_overlap}.`) : h("p", {}, na((proposal.reason || "unsupported").replace(/^n\/a \(|\)$/g, ""))),
         proposal.win_difference && proposal.win_difference.raw !== null && proposal.win_difference.raw !== undefined
-          ? h("p", {}, "Win difference raw ", figure(pts(proposal.win_difference.raw), "estimate", proposal.win_difference.sample),
+          ? h("p", { class: "metric-line" }, "Win difference raw ", figure(pts(proposal.win_difference.raw), "estimate", proposal.win_difference.sample),
             " · shrunk ", proposal.win_difference.shrunk === null || proposal.win_difference.shrunk === undefined ? na((proposal.win_difference.reason || "not shrunk").replace(/^n\/a \(|\)$/g, "")) : figure(pts(proposal.win_difference.shrunk), "estimate"))
           : "",
         proposal.latest_per_pilot && proposal.latest_per_pilot.sign_reversal ? h("p", { class: "note" }, "Sign reversal under latest-list-per-pilot weighting.") : "",
@@ -538,7 +539,7 @@
     body.push(h("p", { id: "replay-recommendation" }, report.recommendation), h("p", { class: "muted" }, report.note));
     body.push(h("div", { class: "tablewrap" }, table(null, ["Cutoff", "Later lists", "Draft error", "Last list", "Popularity", "Abstain"],
       report.windows.map(window => [
-        String(window.cutoff), String(window.later_lists),
+        window.cutoff_day || App.dayFromUnix(window.cutoff), String(window.later_lists),
         window.draft.inclusion_error === null ? na(window.draft.reason || "no score") : figure(window.draft.inclusion_error.toFixed(2), "counted"),
         window.last_list.inclusion_error === null ? na(window.last_list.reason || "no score") : figure(window.last_list.inclusion_error.toFixed(2), "counted"),
         window.popularity.inclusion_error === null ? na(window.popularity.reason || "no score") : figure(window.popularity.inclusion_error.toFixed(2), "counted"),
@@ -561,6 +562,7 @@
     return h("div", { id: "replay-result" }, body);
   };
 
+  App.screens.threats = App.screens.threat;
   App.screens.missing = async () => h("div", {}, h("h1", {}, "Nothing here"), h("p", {}, h("a", { href: "#/" }, "Back to the decks")));
   App.boot();
 })();

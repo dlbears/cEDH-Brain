@@ -41,7 +41,10 @@ def headers(out):
     return [line for line in out.splitlines() if line.startswith("== ")]
 
 
-def test_a_missing_snapshot_exits_one_with_the_exact_message(tmp_path, capsys):
+def test_a_missing_snapshot_exits_one_with_the_exact_message(tmp_path, capsys, monkeypatch):
+    from cedh_brain import config
+
+    monkeypatch.setattr(config, "tournament_db_path", lambda: tmp_path / "missing.duckdb")
     assert script.main(["--commander", TT_LABEL, "--data", str(tmp_path)]) == 1
     path = tmp_path / "topdeck" / "snapshot.jsonl.gz"
     assert f"no snapshot at {path}; run scripts/topdeck_fetch.py first" in capsys.readouterr().err

@@ -284,7 +284,7 @@ def _threat_lines(threat: CommanderThreat) -> list[str]:
     lines = [
         f"field: {threat.field_decks} decks with a complete list in the window (counted)",
         f"meta share: {percent_or(threat.meta_share, 'no decks with a list in the window')} "
-        f"({threat.field_decks} of {threat.decks_with_list} decks with a list in the window, counted)",
+        f"({threat.field_decks} of {threat.decks_with_list} complete lists in the window, counted)",
     ]
     if threat.field_decks:
         lines += combo_stats_lines(threat.combos)
@@ -309,7 +309,8 @@ def _threat_dict(threat: CommanderThreat) -> dict:
         "commander": commander_label(threat.commanders),
         "commanders": list(threat.commanders),
         "field_decks": threat.field_decks,
-        "decks_with_list": threat.decks_with_list,
+        "decks_with_list": threat.field_decks,
+        "complete_lists_in_window": threat.decks_with_list,
         "meta_share": {"value": round_value(threat.meta_share), "basis": "counted"},
         "win_conditions": None
         if reason is not None

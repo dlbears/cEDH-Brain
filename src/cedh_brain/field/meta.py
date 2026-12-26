@@ -5,7 +5,7 @@ from collections import defaultdict
 from typing import Iterable
 
 from cedh_brain.commanders import commander_label, commander_names
-from cedh_brain.field.associations import builds
+from cedh_brain.field.associations import field_builds
 from cedh_brain.field.field import BASIC_LANDS, build_field, windowed
 from cedh_brain.field.results import best_lists
 from cedh_brain.field.summary import summarize_commanders
@@ -153,7 +153,7 @@ def commander_detail(
                 "cut_lift": cut_lift(cut_cards[name], cut_lists, miss_cards[name], miss_lists),
             }
         )
-    grouped = builds(field) if field.entries else ()
+    grouped = field_builds(field) if field.entries else ()
     return {
         "commander": commander_label(names),
         "decks": decks,

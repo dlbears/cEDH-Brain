@@ -114,6 +114,7 @@ class WindowCoverage:
 
     ``known_cut_tournaments`` counts tournaments whose top cut size is known and positive.
     A recorded standing, including first place, is not a cut, and a cut size of 0 is not a top cut.
+    ``complete_decks`` is this commander's complete lists, not every complete list in the window.
     """
 
     tournaments: int
@@ -144,14 +145,15 @@ def window_coverage(snapshot: Snapshot, commanders: Iterable[str]) -> WindowCove
     """The window's tournaments, entries, this commander's entries, complete decks, and known top cuts."""
     tournaments = snapshot.tournaments()
     entries = [standing for tournament in tournaments for standing in tournament.standings]
+    named = commander_entries(snapshot, commanders)
     positive = sum(1 for tournament in tournaments if tournament.cut_known and tournament.top_cut)
     zero = sum(1 for tournament in tournaments if tournament.cut_known and not tournament.top_cut)
     unknown = sum(1 for tournament in tournaments if not tournament.cut_known)
     return WindowCoverage(
         tournaments=len(tournaments),
         entries=len(entries),
-        commander_entries=len(commander_entries(snapshot, commanders)),
-        complete_decks=sum(1 for standing in entries if is_complete(standing)),
+        commander_entries=len(named),
+        complete_decks=sum(1 for _, standing in named if is_complete(standing)),
         known_cut_tournaments=positive,
         positive_cut_tournaments=positive,
         zero_cut_tournaments=zero,

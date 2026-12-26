@@ -35,6 +35,7 @@ def test_imports_cards_and_commander_from_a_saved_response():
     assert [card.board for card in deck.cards] == ["main", "main"]
     assert deck.importer == "spellbook"
     assert deck.source_url == "https://moxfield.com/decks/abc"
+    assert deck.warnings and "mainboard" in deck.warnings[0]
 
 
 def test_fields_the_route_does_not_supply_are_none():

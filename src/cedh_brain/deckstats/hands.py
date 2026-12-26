@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from cedh_brain.cards.resolve import ResolvedDeck
 from cedh_brain.cards.store import CardData
+from cedh_brain.deckstats.production import commander_identity, produced_colors, raw_production
 
 DRAW_HAND = 7
 KEEP_MIN_SOURCES = 2
@@ -95,7 +96,7 @@ def keepable_chance(
 
 
 def _produces_from_hand(data: CardData) -> bool:
-    return bool(data.produced_mana) and not data.back_is_land
+    return bool(raw_production(data)) and not data.back_is_land
 
 
 def _add_colors(counts: dict[str, int], colors: tuple[str, ...], quantity: int) -> None:
@@ -117,18 +118,20 @@ def _pools(deck: ResolvedDeck) -> _Pools:
     land_colors: dict[str, int] = {}
     other_colors: dict[str, int] = {}
     library = lands = other_sources = 0
+    identity = commander_identity(deck)
     for resolved in deck.cards:
         quantity = resolved.entry.quantity
         library += quantity
         data = resolved.data
         if data is None:
             continue
+        colors = produced_colors(data, identity) + tuple(c for c in raw_production(data) if c == "C")
         if data.is_land:
             lands += quantity
-            _add_colors(land_colors, data.produced_mana, quantity)
+            _add_colors(land_colors, colors, quantity)
         elif _produces_from_hand(data):
             other_sources += quantity
-            _add_colors(other_colors, data.produced_mana, quantity)
+            _add_colors(other_colors, colors, quantity)
     return _Pools(library, lands, other_sources, land_colors, other_colors, deck.missing)
 
 

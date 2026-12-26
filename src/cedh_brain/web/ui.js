@@ -122,6 +122,22 @@ const App = (() => {
 
   const front = name => name.split(" // ")[0].trim().toLowerCase();
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  function localTime(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso || "";
+    const pad = value => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+  function dayFromUnix(seconds) {
+    if (seconds === null || seconds === undefined || seconds === "") return "";
+    const date = new Date(Number(seconds) * 1000);
+    if (Number.isNaN(date.getTime())) return String(seconds);
+    return date.toISOString().slice(0, 10);
+  }
+  function deckOptionLabel(deck, decks) {
+    const twins = (decks || []).filter(item => item.name === deck.name).length > 1;
+    return twins ? `${deck.name} (${deck.commanders}, ${deck.id})` : `${deck.name} (${deck.commanders})`;
+  }
 
   function ageText(iso) {
     const seconds = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -178,8 +194,10 @@ const App = (() => {
         items.push(h("span", { class: "item", id: "bar-deck" }, h("b", {}, "Deck "), "unsaved preview (read-only)"));
       }
       const w = prov.window || {};
-      items.push(h("span", { class: "item", id: "bar-data" }, h("b", {}, "Data "),
-        `${(prov.credits && prov.credits[0]) || prov.snapshot.credit || "tournament data"} · ${plural(prov.snapshot.tournaments, "tournament")}, last event ${prov.snapshot.span.end || "n/a (undated)"}, import time ${prov.snapshot.import_time || "n/a (import time unknown)"}${prov.snapshot.file && prov.snapshot.file !== "tournaments.duckdb" ? " · sample data" : ""}`));
+      const credit = (prov.credits && prov.credits[0]) || prov.snapshot.credit || "tournament data";
+      const creditText = String(credit).startsWith("Data provided by") ? credit : `Data provided by ${credit}`;
+      items.push(h("span", { class: "item", id: "bar-data" },
+        `${creditText} · ${plural(prov.snapshot.tournaments, "tournament")}, last event ${prov.snapshot.span.end || "n/a (undated)"}, import time ${prov.snapshot.import_time || "n/a (import time unknown)"}${prov.snapshot.file && prov.snapshot.file !== "tournaments.duckdb" ? " · sample data" : ""}`));
       items.push(h("span", { class: "item", id: "bar-window" }, h("b", {}, "Window "),
         w.start ? `${w.start} to ${w.end}, ${plural(w.tournaments, "tournament")}` : "no tournaments in the window",
         prov.filters.all_time ? " (all time)" : ` (last ${prov.filters.since_days} days)`,
@@ -190,8 +208,10 @@ const App = (() => {
       }
     } else if (app.summary) {
       const s = app.summary;
-      items.push(h("span", { class: "item", id: "bar-data" }, h("b", {}, "Data "),
-        s.span ? `${s.credit || "tournament data"} · ${plural(s.tournaments, "tournament")}, ${new Date(s.span[0] * 1000).toISOString().slice(0, 10)} to ${new Date(s.span[1] * 1000).toISOString().slice(0, 10)}${s.sample ? " · sample data" : ""}` : "no tournaments saved yet"));
+      const credit = s.credit || "tournament data";
+      const creditText = String(credit).startsWith("Data provided by") ? credit : `Data provided by ${credit}`;
+      items.push(h("span", { class: "item", id: "bar-data" },
+        s.span ? `${creditText} · ${plural(s.tournaments, "tournament")}, ${new Date(s.span[0] * 1000).toISOString().slice(0, 10)} to ${new Date(s.span[1] * 1000).toISOString().slice(0, 10)}${s.sample ? " · sample data" : ""}` : "no tournaments saved yet"));
     }
     items.push(...filterControls());
     if (prov && prov.small_sample) items.push(h("span", { class: "warn", id: "bar-small" }, "Small sample: a field under 30 decks, so read every figure as a rough estimate."));
@@ -214,10 +234,12 @@ const App = (() => {
     const token = ++routeToken;
     const { parts, query } = parseHash();
     if (query.has("since_days") || query.has("all_time") || query.has("min_players")) applyFiltersFromQuery(query);
-    const name = parts[0] || "load";
+    const rawName = parts[0] || "load";
+    const name = rawName === "threats" ? "threat" : rawName;
     const screen = app.screens[name] || app.screens.missing;
+    const deckScreens = new Set(["load", "preview", "deck", "edit", "suggestions"]);
     document.querySelectorAll("#nav a").forEach(a => {
-      const active = a.dataset.screen === name || (a.dataset.screen === "load" && !["package", "threat", "compare", "meta"].includes(name));
+      const active = a.dataset.screen === name || (a.dataset.screen === "load" && deckScreens.has(name));
       if (active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     closePanel();
@@ -285,9 +307,9 @@ const App = (() => {
     });
   }
 
-  /* ---- keyboard shortcuts: 1-4 switch screens, ? lists them ---- */
+  /* ---- keyboard shortcuts: 1-7 switch screens, ? lists them ---- */
   const SHORTCUTS = [
-    ["1", "Decks"], ["2", "Package"], ["3", "Threats"], ["4", "Compare"], ["?", "This list"],
+    ["1", "Decks"], ["2", "Meta"], ["3", "Package"], ["4", "Threats"], ["5", "Compare"], ["6", "Draft"], ["7", "Replay"], ["?", "This list"],
   ];
 
   function shortcutsDialog() {
@@ -299,7 +321,7 @@ const App = (() => {
     dialog.showModal();
   }
 
-  const SCREEN_KEYS = { "1": "load", "2": "meta", "3": "package", "4": "threat", "5": "compare" };
+  const SCREEN_KEYS = { "1": "load", "2": "meta", "3": "package", "4": "threat", "5": "compare", "6": "draft", "7": "replay" };
   document.addEventListener("keydown", event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target;
@@ -343,6 +365,6 @@ const App = (() => {
 
   const deltaClass = v => (v > 0 ? "delta-up" : v < 0 ? "delta-down" : "delta-flat");
 
-Object.assign(app, { h, get, post, api, ApiFail, filterQuery, enc, na, kindTag, pct, pts, signed, figure, deltaClass, filterControls, pagerNav, interval, rateFigure, deltaFigure, table, front, plural, ageText, errorBox, setProvenance, renderBar, route, openPanel, closePanel, sectionLinks, boot, main, applyTheme, currentTheme, toggleTheme });
+Object.assign(app, { h, get, post, api, ApiFail, filterQuery, enc, na, kindTag, pct, pts, signed, figure, deltaClass, filterControls, pagerNav, interval, rateFigure, deltaFigure, table, front, plural, localTime, dayFromUnix, deckOptionLabel, ageText, errorBox, setProvenance, renderBar, route, openPanel, closePanel, sectionLinks, boot, main, applyTheme, currentTheme, toggleTheme });
   return app;
 })();

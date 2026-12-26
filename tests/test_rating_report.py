@@ -542,8 +542,9 @@ def test_no_rated_card_is_none_with_a_reason_never_a_zero():
 def test_the_rating_report_carries_the_dashboard_figures(tmp_paths):
     report = report_of(tmp_path=tmp_paths)
     data = report.to_dict()
-    assert data["cards_analysed"]["analysed"] == len(data["ratings"])
-    assert data["cards_analysed"]["total"] == len(report.deck_cards)
+    assert data["cards_analysed"]["total"] == len(report.nonland_cards)
+    assert data["cards_analysed"]["analysed"] <= data["cards_analysed"]["total"]
+    assert data["cards_analysed"]["scope"] == "nonland cards"
     assert data["deck_rating"]["rated"] <= data["cards_analysed"]["analysed"]
     words = {row["rating"] for row in data["ratings"]}
     if data["deck_rating"]["rating"] is not None:

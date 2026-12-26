@@ -99,7 +99,7 @@ function imagePlaceholder(c) {
     } else {
       out.append(App.table("", ["Deck", "Commander", "Latest version", "Updated", ""], listing.decks.map(d => [
         h("a", { href: `#/deck/${enc(d.id)}` }, d.name), d.commanders, d.latest_version === null ? na("no readable version") : `version ${d.latest_version}`,
-        d.updated_at ? d.updated_at.slice(0, 16).replace("T", " ") : na("unknown"),
+        d.updated_at ? App.localTime(d.updated_at) : na("unknown"),
         h("span", {}, h("a", { href: `#/edit/${enc(d.id)}` }, "Edit"), " · ", h("a", { href: `#/suggestions/${enc(d.id)}` }, "Suggestions"),
           d.damaged.length ? h("span", { class: "note" }, ` skipped damaged files: ${d.damaged.join(", ")}`) : ""),
       ])));
@@ -321,7 +321,7 @@ function imagePlaceholder(c) {
       return h("div", { class: "stat cell" },
         h("div", { class: "label" }, "Cards Analyzed"),
         h("div", { class: "value" }, String(ca.analysed), h("span", { class: "kind kind-counted" }, "counted")),
-        h("div", { class: "sub" }, `of ${ca.total} deck cards (nonland, commander excluded)`));
+        h("div", { class: "sub" }, `of ${ca.total} nonland cards`));
     }
 
     function metaShareCell(c) {
@@ -516,7 +516,7 @@ function imagePlaceholder(c) {
       if (legal === null) body.push(h("p", { class: "note" }, `Legality is unknown: ${unavailable}`));
       else body.push(h("p", { id: "legal-state", class: legal ? "ok" : "note" }, legal ? "No legality warnings (counted)." : `${plural(warnings.length, "legality warning")}: warned, never blocked.`));
       if (warnings && warnings.length) body.push(h("ul", { class: "plain warnlist", id: "warnings" }, warnings.map(w => h("li", {}, w.card ? `${w.card}: ` : "", w.detail))));
-      if (deck.warnings && deck.warnings.length) body.push(h("p", { class: "muted" }, "Import notes: ", deck.warnings.join(" ")));
+      if (deck.warnings && deck.warnings.length) body.push(h("p", { class: "note", id: "import-notes" }, "Import notes: ", deck.warnings.join(" ")));
       fill("legality", ...body);
     }
 
@@ -535,7 +535,7 @@ function imagePlaceholder(c) {
         row.win_rate_without === null ? na(why(row)) : figure(pct(row.win_rate_without), "estimate", `${row.games_without} games`),
         deltaFigure(row.win_delta, `${row.decks_with} with, ${row.decks_without} without`, row.reasons[0]),
         deltaFigure(row.cut_delta, `${row.decks_with} with, ${row.decks_without} without`, row.reasons[0]),
-        h("span", { title: row.reasons.join(" ") }, row.rating),
+        h("span", { class: "rating-word", title: row.reasons.join(" ") }, row.rating),
       ])));
       fill("ratings", ...body);
     }
@@ -678,8 +678,9 @@ function imagePlaceholder(c) {
       if (c.missing.length) body.push(h("p", { class: "note" }, `Cards without card data are left out: ${c.missing.join(", ")}`));
       if (!data.ratings || !data.ratings.composition) body.push(Charts.curve(c.curve, []));
       const m = s.mana;
-      const colors = Object.keys(m.pips);
-      body.push(h("h3", {}, "Mana"), table(null, ["Color", "Pips", "Share of pips", "Land sources", "All sources", "Share of sources"], colors.map(k => [
+      const identity = m.identity || [];
+      const colors = Object.keys(m.pips).filter(k => m.pips[k] > 0 || identity.includes(k));
+      body.push(h("h3", {}, "Mana"), table(null, ["Color", "Pips", "Share of pips", "Land sources", "All sources", "Share of sources"], (colors.length ? colors : Object.keys(m.pips)).map(k => [
         k, figure(String(m.pips[k]), m.basis), m.pip_share[k] === null ? na("no colored pips") : figure(pct(m.pip_share[k]), m.basis),
         String(m.land_sources[k]), String(m.all_sources[k]), m.source_share[k] === null ? na("no sources") : pct(m.source_share[k])])));
       if (m.lands_without_production.length) body.push(h("p", { class: "muted" }, `Lands with no known mana: ${m.lands_without_production.join(", ")}`));
@@ -687,8 +688,7 @@ function imagePlaceholder(c) {
         const play = s.playable;
         body.push(h("h3", {}, "Playable sources"), h("p", { class: "muted" }, play.note));
         body.push(h("div", { class: "tablewrap" }, table(null, ["Card", "Kind", "Colors", "Copies", "Note"], play.rows.map(row => [row.name, row.kind, (row.colors || []).join("") || "—", String(row.quantity), row.note]))));
-        body.push(h("p", {}, "Five-color source counts: ", Object.entries(play.five_color).map(([k, v]) => `${k} ${v}`).join(", "),
-          ". Commander identity ", (play.commander_identity.colors || []).join("") || "n/a", ": ",
+        body.push(h("p", {}, "Commander identity source counts: ",
           Object.entries(play.commander_identity.sources || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "n/a"));
         if (play.unresolved.length) body.push(h("p", { class: "note" }, `Unresolved names: ${play.unresolved.join(", ")}`));
       }
@@ -696,7 +696,7 @@ function imagePlaceholder(c) {
       body.push(h("h3", {}, "Opening hands"), h("p", { class: "muted" }, hd.keepable_rule));
       if (hd.distribution) {
         body.push(Charts.bars(Object.entries(hd.distribution).map(([k, v]) => ({ label: `${k} lands in 7 cards`, value: v })), "Chance of each land count in an opening hand"));
-        body.push(h("p", {}, "Keepable hand ", figure(pct(hd.keepable), hd.basis, `${hd.lands} lands, ${hd.other_sources} other sources in ${hd.library + hd.hand} cards`), " · four or more lands ", figure(pct(hd.four_or_more), hd.basis)));
+        body.push(h("p", {}, "Keepable hand ", figure(pct(hd.keepable), hd.basis, `${hd.lands} lands, ${hd.other_sources} other sources in ${hd.library} cards`), " · four or more lands ", figure(pct(hd.four_or_more), hd.basis)));
       } else body.push(h("p", {}, na(hd.missing.length ? `cards without card data: ${hd.missing.join(", ")}` : "no hand figures")));
       const p = s.profile;
       body.push(h("h3", {}, "Profile"), table(null, ["Figure", "Value"], [

@@ -11,6 +11,7 @@ from cedh_brain.commanders import commander_label, commander_names, commander_se
 from cedh_brain.deckstats.tags import COUNTERSPELL, REMOVAL, tag_card
 from cedh_brain.field.draft import _complete_rows, _coverage, _deck_from_counts, _jaccard, _packages, _popularity_list, build_draft
 from cedh_brain.field.field import BASIC_LANDS, windowed
+from cedh_brain.field.presentation import day_text
 from cedh_brain.fieldstats import commander_entries
 from cedh_brain.snapshot import Snapshot
 
@@ -104,6 +105,7 @@ def field_replay(
         windows.append(
             {
                 "cutoff": cut,
+                "cutoff_day": day_text(cut),
                 "frozen_lists": len(earlier),
                 "later_lists": len(later),
                 "abstain": draft["abstain"],

@@ -58,16 +58,15 @@ a:hover { text-decoration: underline; }
 
 /* ---- top bar and navigation ---- */
 .top {
-  display: flex; align-items: center; gap: 1.5rem;
-  padding: 0 max(1rem, calc((100vw - 80rem) / 2));
-  height: 3.5rem; background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;
+  padding: .4rem max(1rem, calc((100vw - 80rem) / 2));
+  min-height: 3.5rem; background: var(--surface); border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 30;
-  max-width: 100%; overflow-x: hidden;
+  max-width: 100%;
 }
 .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; white-space: nowrap; }
 .brand .dot { color: var(--primary); }
-.top nav { display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1; }
-.top nav::-webkit-scrollbar { display: none; }
+.top nav { display: flex; flex-wrap: wrap; gap: .25rem; min-width: 0; flex: 1; }
 .top nav a {
   color: var(--text-mute); padding: .45rem .75rem; border-radius: calc(var(--radius) - 2px);
   font-size: .9rem; font-weight: 500; white-space: nowrap;
@@ -148,8 +147,10 @@ hr.rule { border: 0; border-top: 1px solid var(--border); margin: 1.5rem 0; }
 /* ---- figure with its label and sample ---- */
 .figure { display: inline; }
 .figure strong { font-weight: 600; font-variant-numeric: tabular-nums; }
-.figure .sample { color: var(--text-mute); font-size: .72rem; }
-.kind { font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; border-radius: 4px; padding: 0 .3rem; font-weight: 600; border: 1px solid var(--border); color: var(--text-mute); }
+.figure .sample { color: var(--text-mute); font-size: .72rem; margin-left: .3rem; }
+.kind { font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; border-radius: 4px; padding: 0 .3rem; font-weight: 600; border: 1px solid var(--border); color: var(--text-mute); margin-left: .3rem; }
+.metric-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .6rem; }
+.rating-word { white-space: nowrap; }
 .kind-exact { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
 .kind-counted { color: var(--info); border-color: color-mix(in srgb, var(--info) 45%, transparent); }
 .kind-estimate { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
@@ -238,7 +239,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 th button.sort { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; display: inline-flex; gap: .25rem; align-items: center; text-transform: inherit; letter-spacing: inherit; }
 .card-cell .card-name { font-weight: 500; color: var(--text); }
 .card-cell .type-line { color: var(--text-mute); font-size: .78rem; }
-td .figure { display: inline-flex; }
+td .figure { display: inline; }
+td .figure .kind, td .figure .sample { margin-left: .3rem; }
+#sec-ratings table { min-width: 52rem; }
+#sec-ratings td:last-child, #sec-ratings th:last-child { white-space: nowrap; }
+#sec-ratings td { overflow-wrap: anywhere; }
 
 /* ---- charts ---- */
 .chart { margin: .75rem 0; }
@@ -304,6 +309,7 @@ footer { padding: 1.25rem max(1rem, calc((100vw - 80rem) / 2)) 2rem; color: var(
   .page-title { font-size: 1.5rem; }
   .dashboard h1 { font-size: 1.5rem; }
   .top { gap: .75rem; }
+  .top nav { flex: 1 1 100%; }
   main { padding-inline: .75rem; }
   .bar { padding-inline: .75rem; }
 }

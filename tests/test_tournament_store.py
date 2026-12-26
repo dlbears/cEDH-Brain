@@ -160,8 +160,11 @@ def test_the_default_data_folder_reads_the_database_and_an_override_does_not(tmp
     other = tmp_path / "other"
     monkeypatch.delenv("CEDH_BRAIN_DATA", raising=False)
     snap.unlink()
-    assert config.resolve_snapshot(None, other) == other / "topdeck" / "snapshot.jsonl.gz"
+    assert config.resolve_snapshot(None, other) == database
     monkeypatch.setenv("CEDH_BRAIN_DATA", str(tmp_path / "elsewhere"))
+    assert config.resolve_snapshot() == database
+    missing = tmp_path / "no-db"
+    monkeypatch.setattr(config, "PROJECT_ROOT", missing)
     assert config.resolve_snapshot() == tmp_path / "elsewhere" / "topdeck" / "snapshot.jsonl.gz"
 
 

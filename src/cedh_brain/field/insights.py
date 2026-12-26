@@ -88,8 +88,8 @@ def rule_texts(rules: InsightRules, rating_rules: RatingRules = RatingRules()) -
         TITLES[2]: (
             f"Low play rate and below-average win rates: deck cards in under {popular} of the decks with a shrunk "
             f"difference of at most {points(rules.cut_delta)} points; worst first, {limit}. Cards without a usable "
-            "difference are never listed: those rated Not enough data are counted in unrated_in_deck, those shrunk "
-            "entirely to the common average in no_usable_difference."
+            "difference are never listed: those rated Not enough data are counted as unrated cards in this deck, "
+            "those shrunk entirely to the common average as cards with no usable difference."
         ),
         TITLES[3]: (
             f"High play rate cards not in this deck: cards in at least {percent(rules.missing_play_rate)} of the "

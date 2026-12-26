@@ -166,7 +166,7 @@
     function versionsBlock() {
       const latest = history.versions[history.versions.length - 1].number;
       const rows = [...history.versions].reverse().map(v => [
-        `Version ${v.number}`, v.created_at.slice(0, 16).replace("T", " "), v.note, changeText(v.change) || na("no card changes"),
+        `Version ${v.number}`, App.localTime(v.created_at), v.note, changeText(v.change) || na("no card changes"),
         v.legal === null ? na("unknown") : v.legal ? "legal" : "not legal",
         h("span", { class: "row" }, h("a", { href: `#/deck/${enc(id)}?version=${v.number}` }, "Open read-only"),
           v.number === latest ? h("span", { class: "muted" }, "latest") : h("button", { type: "button", class: "revert", disabled: state.dirty, title: state.dirty ? "Save or discard your unsaved changes first" : "", onclick: () => revert(v.number) }, "Return to this version")),
