@@ -593,7 +593,7 @@ def _nonland_names(resolved, commanders) -> tuple[str, ...]:
 
 
 def _cards_analysed(report: RatingReport) -> dict:
-    names = report.nonland_cards or report.deck_cards
+    names = report.nonland_cards
     analysed = sum(1 for name in names if name in report.stats)
     return {"analysed": analysed, "total": len(names), "basis": "counted", "scope": "nonland cards"}
 

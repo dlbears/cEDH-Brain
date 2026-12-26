@@ -34,7 +34,7 @@
   function coverageFigure(cov) {
     if (!cov) return na("no window");
     const cuts = `${cov.positive_cut_tournaments ?? cov.known_cut_tournaments} positive cuts, ${cov.zero_cut_tournaments ?? "n/a"} verified zero, ${cov.unknown_cut_tournaments ?? "n/a"} unknown`;
-    const text = `${cov.tournaments} tournaments, ${cov.entries} entries, ${cov.commander_entries} naming this commander (participation), ${cov.complete_decks} complete decks (list analysis), ${cuts}`;
+    const text = `${cov.tournaments} tournaments, ${cov.entries} entries, ${cov.commander_entries} naming this commander (participation), ${cov.complete_decks} complete decks of this commander (list analysis), ${cuts}`;
     return figure(text, "exact", "a Swiss standing is not a top cut");
   }
 

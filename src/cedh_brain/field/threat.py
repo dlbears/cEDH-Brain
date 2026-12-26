@@ -309,7 +309,7 @@ def _threat_dict(threat: CommanderThreat) -> dict:
         "commander": commander_label(threat.commanders),
         "commanders": list(threat.commanders),
         "field_decks": threat.field_decks,
-        "decks_with_list": threat.field_decks,
+        "decks_with_list": threat.decks_with_list,
         "complete_lists_in_window": threat.decks_with_list,
         "meta_share": {"value": round_value(threat.meta_share), "basis": "counted"},
         "win_conditions": None

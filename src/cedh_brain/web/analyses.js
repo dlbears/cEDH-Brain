@@ -165,8 +165,8 @@
   function threatPanel(t) {
     const out = h("div", {});
     out.append(h("h2", {}, t.commander), table(null, ["Figure", "Value"], [
-      ["Decks of this commander in the window", figure(String(t.field_decks), "counted")],
-      ["Decks with a list", figure(String(t.decks_with_list), "counted")],
+      ["This commander's complete lists", figure(String(t.field_decks), "counted")],
+      ["Complete lists in the window", figure(String(t.complete_lists_in_window || t.decks_with_list), "counted")],
       ["Meta share", t.meta_share.value === null ? na("no complete lists") : figure(pct(t.meta_share.value), "counted", `${t.field_decks} of ${t.complete_lists_in_window || t.decks_with_list} complete lists in the window`)]]));
     out.append(h("h3", {}, "What this commander's decks can win with"));
     out.append(t.win_conditions_reason ? h("p", {}, na(t.win_conditions_reason)) : t.win_conditions.length ? table(null, ["Win condition", "Combos", "Decks"], t.win_conditions.map(w => [w.feature, figure(String(w.combos), "counted"), figure(String(w.decks), "counted")])) : h("p", {}, na("no win conditions")));

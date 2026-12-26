@@ -5,9 +5,14 @@ import re
 from dataclasses import dataclass
 
 from cedh_brain.cards.resolve import ResolvedDeck
-from cedh_brain.cards.store import CardData
 from cedh_brain.deckstats.mana import COLORS
-from cedh_brain.deckstats.production import commander_identity, fetch_targets, produced_colors, raw_production
+from cedh_brain.deckstats.production import (
+    commander_identity,
+    fetch_targets,
+    is_fetch_land,
+    produced_colors,
+    raw_production,
+)
 from cedh_brain.snapshot import front_face
 
 TAPPED = re.compile(r"enters(?: the battlefield)? tapped", re.I)
@@ -22,11 +27,6 @@ class SourceRow:
     colors: tuple[str, ...]
     quantity: int
     note: str
-
-
-def _is_fetch(data: CardData) -> bool:
-    text = (data.oracle_text or "").casefold()
-    return data.is_land and "search your library" in text and "land" in text
 
 
 def playable_sources(deck: ResolvedDeck) -> dict:
@@ -44,7 +44,7 @@ def playable_sources(deck: ResolvedDeck) -> dict:
         if data.back_is_land and not data.is_land:
             rows.append(SourceRow(name, "land_back_option", produced_colors(data, identity), quantity, "counted once as a land option, not as both spell and land"))
             continue
-        if _is_fetch(data):
+        if is_fetch_land(data):
             targets = fetch_targets(data, land_cards)
             if targets:
                 colors = tuple(dict.fromkeys(
