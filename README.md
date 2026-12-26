@@ -144,6 +144,8 @@ More:
   its flags and what it prints.
 - [docs/superpowers/specs/2026-12-09-cedh-brain-design.md](docs/superpowers/specs/2026-12-09-cedh-brain-design.md):
   the design.
+- [Commander intelligence plan](docs/commander-intelligence.plan.md): proposed commander histories, discussion
+  search and optional saved-deck comparisons. This is a design, not an enabled data source.
 
 ## Test and lint
 
