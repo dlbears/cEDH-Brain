@@ -37,7 +37,7 @@ def test_shortcut_dialog_matches_the_nav_and_number_keys(page):
     page.keyboard.press("?")
     page.wait_for_selector("#shortcuts")
     text = page.inner_text("#shortcuts")
-    for label in ("1 Decks", "2 Meta", "3 Package", "4 Threats", "5 Compare", "6 Draft", "7 Replay"):
+    for label in ("1 Decks", "2 Meta", "3 Package", "4 Threats", "5 Compare", "6 Draft", "7 Replay", "8 Pulse"):
         assert label in text.replace("\n", " ")
     page.keyboard.press("Escape")
     page.keyboard.press("6")
@@ -87,7 +87,7 @@ def test_narrow_nav_keeps_every_screen_reachable(page):
     page.goto(f"{page.base}/#/")
     page.wait_for_selector("#nav")
     labels = page.locator("#nav a").all_inner_texts()
-    assert labels == ["Decks", "Meta", "Package", "Threats", "Compare", "Draft", "Replay"]
+    assert labels == ["Decks", "Meta", "Package", "Threats", "Compare", "Draft", "Replay", "Pulse"]
     for label in labels:
         box = page.locator("#nav a", has_text=label).bounding_box()
         assert box is not None and box["width"] > 0 and box["height"] > 0

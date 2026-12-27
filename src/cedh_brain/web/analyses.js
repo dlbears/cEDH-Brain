@@ -564,5 +564,4 @@
 
   App.screens.threats = App.screens.threat;
   App.screens.missing = async () => h("div", {}, h("h1", {}, "Nothing here"), h("p", {}, h("a", { href: "#/" }, "Back to the decks")));
-  App.boot();
 })();

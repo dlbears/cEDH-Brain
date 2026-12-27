@@ -307,9 +307,9 @@ const App = (() => {
     });
   }
 
-  /* ---- keyboard shortcuts: 1-7 switch screens, ? lists them ---- */
+  /* ---- keyboard shortcuts: 1-8 switch screens, ? lists them ---- */
   const SHORTCUTS = [
-    ["1", "Decks"], ["2", "Meta"], ["3", "Package"], ["4", "Threats"], ["5", "Compare"], ["6", "Draft"], ["7", "Replay"], ["?", "This list"],
+    ["1", "Decks"], ["2", "Meta"], ["3", "Package"], ["4", "Threats"], ["5", "Compare"], ["6", "Draft"], ["7", "Replay"], ["8", "Pulse"], ["?", "This list"],
   ];
 
   function shortcutsDialog() {
@@ -321,7 +321,7 @@ const App = (() => {
     dialog.showModal();
   }
 
-  const SCREEN_KEYS = { "1": "load", "2": "meta", "3": "package", "4": "threat", "5": "compare", "6": "draft", "7": "replay" };
+  const SCREEN_KEYS = { "1": "load", "2": "meta", "3": "package", "4": "threat", "5": "compare", "6": "draft", "7": "replay", "8": "pulse" };
   document.addEventListener("keydown", event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target;

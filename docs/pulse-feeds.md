@@ -25,4 +25,8 @@ Count once uses event-local entry keys. Equal lists at different registrations s
 distinct. Player names are not persisted, except the public `Deleted User` label.
 
 The optional per-user LaunchAgent calls `scripts/pulse.py tick` at load and on an
-hourly calendar interval. The plist must not contain API keys.
+hourly calendar interval. The plist must not contain API keys. A tick applies
+already-known effective dates locally, then runs at most one catch-up batch when
+several 48-hour deadlines were missed. After a successful batch Pulse issues at
+most one digest. The `#/pulse` page and loopback `/api/pulse` endpoints read that
+local state; they do not poll feeds.
