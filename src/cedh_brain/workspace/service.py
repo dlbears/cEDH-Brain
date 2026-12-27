@@ -128,6 +128,15 @@ class Workspace:
         self._revision: str | None = None
         self._snapshot_lock = threading.Lock()
         self._cache = ResultCache()
+        self._pulse = None
+
+    def pulse(self):
+        """The local Pulse read service. Opening it does not poll a feed."""
+        if self._pulse is None:
+            from cedh_brain.pulse.service import PulseService
+
+            self._pulse = PulseService(self)
+        return self._pulse
 
     # --- snapshot and cache ------------------------------------------------------------------
 

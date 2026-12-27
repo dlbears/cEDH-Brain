@@ -1,0 +1,129 @@
+{
+  "schema": "cedh-brain.pulse.fixture.v1",
+  "as_of": "2026-12-22T12:00:00Z",
+  "encoder_concepts": {
+    "basalt-swap": [
+      "cut Thran Dynamo for Basalt Monolith",
+      "Basalt Monolith",
+      "Basalt"
+    ]
+  },
+  "catalog": {
+    "cards": [
+      {"oracle_id": "oid-kinnan", "name": "Kinnan, Bonder Prodigy", "faces": ["Kinnan, Bonder Prodigy"]},
+      {"oracle_id": "oid-dynamo", "name": "Thran Dynamo", "faces": ["Thran Dynamo"]},
+      {"oracle_id": "oid-basalt", "name": "Basalt Monolith", "faces": ["Basalt Monolith"]},
+      {"oracle_id": "oid-rograkh", "name": "Rograkh, Son of Rohgahh", "faces": ["Rograkh, Son of Rohgahh"]},
+      {"oracle_id": "oid-silas", "name": "Silas Renn, Seeker Adept", "faces": ["Silas Renn, Seeker Adept"]},
+      {"oracle_id": "oid-brass", "name": "City of Brass", "faces": ["City of Brass"]}
+    ],
+    "aliases": [
+      {"alias": "Kinnan", "oracle_ids": ["oid-kinnan"], "commanders": ["Kinnan, Bonder Prodigy"]},
+      {"alias": "Basalt", "oracle_ids": ["oid-basalt"], "requires_context": true},
+      {"alias": "Dynamo", "oracle_ids": ["oid-dynamo"], "requires_context": true},
+      {"alias": "RogSi", "oracle_ids": ["oid-rograkh", "oid-silas"], "commanders": ["Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept"]}
+    ]
+  },
+  "scopes": [
+    {
+      "scope_id": "s1-brew",
+      "server_id": "S1",
+      "channel_id": "C-brew",
+      "thread_id": null,
+      "parent_channel_id": null,
+      "audience": "owner",
+      "enabled": true,
+      "valid_from": "2026-12-01T00:00:00Z",
+      "expires_at": "2026-12-31T00:00:00Z",
+      "commander_hints": ["Kinnan, Bonder Prodigy"]
+    },
+    {
+      "scope_id": "s2-rogsi",
+      "server_id": "S2",
+      "channel_id": "C-rogsi",
+      "thread_id": null,
+      "parent_channel_id": null,
+      "audience": "owner",
+      "enabled": true,
+      "valid_from": "2026-12-01T00:00:00Z",
+      "expires_at": "2026-12-31T00:00:00Z",
+      "commander_hints": ["Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept"]
+    }
+  ],
+  "messages": [
+    {
+      "scope_id": "s1-brew",
+      "server_id": "S1",
+      "channel_id": "C-brew",
+      "message_id": "M1",
+      "sent_at": "2026-12-18T12:00:00Z",
+      "expires_at": "2026-12-25T12:00:00Z",
+      "revision": 1,
+      "body": "Kinnan list A: cut Thran Dynamo for Basalt Monolith. Earlier activations in six games."
+    },
+    {
+      "scope_id": "s1-brew",
+      "server_id": "S1",
+      "channel_id": "C-brew",
+      "message_id": "M2",
+      "sent_at": "2026-12-18T12:04:00Z",
+      "expires_at": "2026-12-25T12:04:00Z",
+      "revision": 1,
+      "body": "Kinnan list A: cut Thran Dynamo for Basalt Monolith. Earlier activations in six games."
+    },
+    {
+      "scope_id": "s1-brew",
+      "server_id": "S1",
+      "channel_id": "C-brew",
+      "message_id": "M3",
+      "sent_at": "2026-12-18T12:08:00Z",
+      "expires_at": "2026-12-25T12:08:00Z",
+      "revision": 1,
+      "body": "Kinnan list A: cut Thran Dynamo for Basalt Monolith. Earlier activations in six games."
+    },
+    {
+      "scope_id": "s1-brew",
+      "server_id": "S1",
+      "channel_id": "C-brew",
+      "message_id": "M4",
+      "sent_at": "2026-12-20T12:00:00Z",
+      "expires_at": "2026-12-27T12:00:00Z",
+      "reply_channel_id": "C-brew",
+      "reply_message_id": "M1",
+      "revision": 1,
+      "body": "Does the loop pay the green and blue too?"
+    },
+    {
+      "scope_id": "s1-brew",
+      "server_id": "S1",
+      "channel_id": "C-brew",
+      "message_id": "M5",
+      "sent_at": "2026-12-20T12:05:00Z",
+      "expires_at": "2026-12-27T12:05:00Z",
+      "reply_channel_id": "C-brew",
+      "reply_message_id": "M4",
+      "revision": 1,
+      "body": "No, it only nets colorless."
+    },
+    {
+      "scope_id": "s1-brew",
+      "server_id": "S1",
+      "channel_id": "C-brew",
+      "message_id": "M6",
+      "sent_at": "2026-12-20T14:00:00Z",
+      "expires_at": "2026-12-27T14:00:00Z",
+      "revision": 1,
+      "body": "Kinnan list B: tried that exact swap for five games, no earlier activations; reverted."
+    },
+    {
+      "scope_id": "s2-rogsi",
+      "server_id": "S2",
+      "channel_id": "C-rogsi",
+      "message_id": "S2M1",
+      "sent_at": "2026-12-18T12:30:00Z",
+      "expires_at": "2026-12-25T12:30:00Z",
+      "revision": 1,
+      "body": "RogSi list: City of Brass stays. Basalt Monolith is not in this shell."
+    }
+  ]
+}

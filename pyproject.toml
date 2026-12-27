@@ -8,7 +8,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "playwright>=1.50", "ruff>=0.8"]
+dev = ["pytest>=8", "playwright>=1.50", "ruff>=0.8", "networkx>=3.4"]
+graph = ["networkx>=3.4"]
 
 [build-system]
 requires = ["setuptools>=68"]
