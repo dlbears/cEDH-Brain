@@ -5,13 +5,14 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from cedh_brain.pulse.clock import Clock, SystemClock, format_et
+from cedh_brain.pulse.clock import Clock, SystemClock, format_day, format_et
 from cedh_brain.pulse.corpus import Corpus
 from cedh_brain.pulse.delivery import Delivery
 from cedh_brain.pulse.effective import apply_effective_dates, invalidated_cards
 from cedh_brain.pulse.keys import commander_key
 from cedh_brain.pulse.mcp import McpDenied, McpDisabled, PulseMCP
-from cedh_brain.pulse.profiles import build_profile
+from cedh_brain.pulse.present import compact_profile, compact_report
+from cedh_brain.pulse.profiles import Profile, build_profile
 from cedh_brain.pulse.query import QueryContext, answer_question, personal_report
 from cedh_brain.pulse.retrieval import load_local_encoder
 from cedh_brain.pulse.schedule import BATCH_SECONDS
@@ -19,6 +20,7 @@ from cedh_brain.pulse.settings import apply_settings, load_settings, save_settin
 from cedh_brain.pulse.store import PulseStore
 from cedh_brain.pulse.watchlist import load_watchlist, save_watchlist, watchlist_path
 from cedh_brain.snapshot import Snapshot
+from cedh_brain.workspace.service import ResultCache
 
 
 class PulseService:
@@ -37,6 +39,8 @@ class PulseService:
         self.corpus = corpus if corpus is not None else _open_corpus(workspace.data_dir)
         self.encoder = encoder if encoder is not None else load_local_encoder()
         self.history: list[dict[str, Any]] = []
+        self._profiles = ResultCache()
+        self._reports = ResultCache()
 
     def close(self) -> None:
         if self.corpus is not None:
@@ -65,59 +69,60 @@ class PulseService:
         watches = self.watchlist()
         snapshot = self.snapshot()
         cutoff = as_of if as_of is not None else _cutoff(snapshot, now)
+        loaded_deck = None
+        deck_commander = None
+        deck_name = None
+        if deck:
+            try:
+                loaded_deck = self.workspace.decks.load(deck)
+                deck_commander = commander_key(entry.name for entry in loaded_deck.deck.commanders)
+                deck_name = self.workspace.decks.get(deck).name
+            except Exception:
+                loaded_deck = None
         selected = []
         for watch in watches.all():
             if commander and commander_key(commander) != watch.commander_key:
                 continue
             if not watch.enabled:
                 continue
-            profile = build_profile(snapshot, watch.commander_key, as_of=cutoff, min_players=watch.min_players)
+            profile = self._cached_profile(watch.commander_key, watch.min_players, cutoff, settings, watches)
             reports = []
             pins = watches.pins(watch.commander_key)
             if deck:
-                pins = tuple(pin for pin in pins if pin.deck_id == deck) or pins
-            if deck and not pins:
-                try:
-                    loaded = self.workspace.decks.load(deck)
-                    pins = ()
-                    reports.append(
-                        personal_report(
-                            snapshot,
-                            loaded.deck,
-                            deck_id=deck,
-                            version=loaded.number,
-                            as_of=cutoff,
-                            spellbook=_spellbook(self.workspace.data_dir),
-                            profile=profile,
-                        )
-                    )
-                except Exception:
-                    reports = []
-            for pin in pins:
-                try:
-                    loaded = self.workspace.decks.load(pin.deck_id, pin.version)
-                except Exception:
-                    continue
-                reports.append(
-                    personal_report(
-                        snapshot,
-                        loaded.deck,
-                        deck_id=pin.deck_id,
-                        version=loaded.number,
-                        as_of=cutoff,
-                        spellbook=_spellbook(self.workspace.data_dir),
-                        profile=profile,
-                    )
-                )
+                if loaded_deck is not None and deck_commander == watch.commander_key:
+                    matching = tuple(pin for pin in pins if pin.deck_id == deck)
+                    if matching:
+                        for pin in matching:
+                            report = self._deck_report(pin.deck_id, pin.version, cutoff, profile, deck_name)
+                            if report is not None:
+                                reports.append(report)
+                    else:
+                        report = self._deck_report(deck, loaded_deck.number, cutoff, profile, deck_name, loaded=loaded_deck)
+                        if report is not None:
+                            reports.append(report)
+            else:
+                for pin in pins:
+                    report = self._deck_report(pin.deck_id, pin.version, cutoff, profile)
+                    if report is not None:
+                        reports.append(report)
             selected.append(
                 {
                     "watch": watch.to_dict(),
-                    "profile": profile.to_dict(),
+                    "profile": compact_profile(profile.to_dict()),
                     "reports": reports,
                     "paused": watch.paused,
                 }
             )
-        decks = [{"id": item.id, "name": item.name, "commanders": item.commanders} for item in self.workspace.decks.list_decks()]
+        decks = [
+            {
+                "id": item.id,
+                "name": item.name,
+                "commanders": item.commanders,
+                "latest_version": item.latest_version,
+            }
+            for item in self.workspace.decks.list_decks()
+        ]
+        due = self.store.next_due()
         return {
             "enabled": settings.enabled,
             "paused": settings.paused,
@@ -125,8 +130,10 @@ class PulseService:
             "revision": self.revision(),
             "as_of": cutoff,
             "as_of_et": format_et(cutoff),
-            "next_due": self.store.next_due(),
-            "next_due_et": format_et(self.store.next_due()),
+            "as_of_day": format_day(cutoff),
+            "next_due": due,
+            "next_due_et": format_et(due),
+            "next_due_day": format_day(due),
             "watches": [watch.to_dict() for watch in watches.all()],
             "timelines": selected,
             "decks": decks,
@@ -217,6 +224,74 @@ class PulseService:
         except McpDenied as error:
             raise PermissionError(str(error)) from error
         return {"enabled": True, "tool": tool, "result": result}
+
+    def _cached_profile(
+        self,
+        commander: str,
+        min_players: int,
+        cutoff: int,
+        settings,
+        watches,
+    ) -> Profile:
+        key = (
+            "profile",
+            self.revision(),
+            self.workspace.revision(),
+            commander,
+            min_players,
+            cutoff,
+            tuple(sorted(settings.to_dict().items())),
+            json.dumps(watches.to_payload(), sort_keys=True),
+        )
+        snapshot = self.snapshot()
+        return self._profiles.get_or_compute(
+            key,
+            lambda: build_profile(snapshot, commander, as_of=cutoff, min_players=min_players),
+        )
+
+    def _deck_report(
+        self,
+        deck_id: str,
+        version: int | None,
+        cutoff: int,
+        profile: Profile,
+        deck_name: str | None = None,
+        *,
+        loaded=None,
+    ) -> dict[str, Any] | None:
+        try:
+            current = loaded if loaded is not None else self.workspace.decks.load(deck_id, version)
+            name = deck_name if deck_name is not None else self.workspace.decks.get(deck_id).name
+        except Exception:
+            return None
+        spellbook_path = Path(self.workspace.data_dir) / "combos" / "variants.json"
+        spellbook_stamp = spellbook_path.stat().st_mtime if spellbook_path.is_file() else 0
+        key = (
+            "report",
+            self.revision(),
+            self.workspace.revision(),
+            deck_id,
+            current.number,
+            profile.commander_key,
+            cutoff,
+            spellbook_stamp,
+        )
+
+        def compute() -> dict[str, Any]:
+            report = personal_report(
+                self.snapshot(),
+                current.deck,
+                deck_id=deck_id,
+                version=current.number,
+                as_of=cutoff,
+                spellbook=_spellbook(self.workspace.data_dir),
+                profile=profile,
+            )
+            report["deck_name"] = name
+            compacted = compact_report(report)
+            return compacted if compacted is not None else report
+
+        return self._reports.get_or_compute(key, compute)
 
     def revision(self) -> str:
         parts = [

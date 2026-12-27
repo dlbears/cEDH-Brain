@@ -50,5 +50,12 @@ def format_et(instant: int | None) -> str | None:
     return datetime.fromtimestamp(instant, ET).isoformat()
 
 
+def format_day(instant: int | None) -> str | None:
+    """Calendar day in America/New_York, for answers and status lines."""
+    if instant is None:
+        return None
+    return datetime.fromtimestamp(instant, ET).date().isoformat()
+
+
 def et_instant(year: int, month: int, day: int, hour: int, minute: int = 0) -> int:
     return int(datetime(year, month, day, hour, minute, tzinfo=ET).timestamp())

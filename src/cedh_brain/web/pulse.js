@@ -1,7 +1,7 @@
 "use strict";
 /* Pulse: commander timeline, optional saved-deck report, cited questions, inbox. Opening this screen does not poll a feed. */
 (() => {
-  const { h, get, post, table, errorBox } = App;
+  const { h, get, post, errorBox } = App;
   let pollTimer = null;
   let lastRevision = null;
 
@@ -34,20 +34,74 @@
       h("ul", { class: "plain" }, (block.leads || []).map(lead => h("li", {}, `${lead.title} · cutoff ${lead.source_cutoff_et || "n/a"} · discovered ${lead.discovered_at_et || "n/a"}`))))));
   }
 
-  function reportView(report) {
+  function formatFit(value) {
+    if (value === null || value === undefined || value === "") return "n/a";
+    const number = Number(value);
+    if (!Number.isFinite(number)) return "n/a";
+    return `${Math.round(number * 100)}%`;
+  }
+
+  function cleanVariant(label) {
+    if (!label) return "n/a";
+    const text = String(label);
+    const match = text.match(/^(.*) \(([^)\s]+)\)$/);
+    return match ? match[1] : text;
+  }
+
+  function threatNames(items, ownCommander) {
+    return (items || [])
+      .map(item => (item && (item.commander || item.card)) || "")
+      .filter(name => name && name !== ownCommander);
+  }
+
+  function nameList(names) {
+    if (!names.length) return h("p", {}, "none");
+    return h("ul", { class: "plain" }, names.map(name => h("li", {}, name)));
+  }
+
+  function pulseDeckLabels(decks) {
+    const labels = (decks || []).map(deck => {
+      const name = deck.name || deck.id;
+      const commanders = deck.commanders || "";
+      const bits = [name];
+      if (commanders && commanders !== name) bits.push(commanders);
+      if (deck.latest_version !== null && deck.latest_version !== undefined) bits.push(`v${deck.latest_version}`);
+      return bits.join(" · ");
+    });
+    const counts = {};
+    for (const label of labels) counts[label] = (counts[label] || 0) + 1;
+    return (decks || []).map((deck, index) => counts[labels[index]] > 1 ? `${labels[index]} · ${deck.id}` : labels[index]);
+  }
+
+  function commanderForDeck(deck, data) {
+    if (!deck) return "";
+    const wanted = deck.commanders || "";
+    const watches = data.watches || [];
+    const timelines = data.timelines || [];
+    const hit = watches.find(item => item.commander_key === wanted) || timelines.find(item => item.watch.commander_key === wanted);
+    return hit ? (hit.commander_key || hit.watch.commander_key) : "";
+  }
+
+  function reportView(report, deck) {
     if (!report) return "";
     const tests = (report.reversible_tests || []).map(item => item.note || "preview only");
+    const titleBits = ["Saved-deck report"];
+    const deckName = report.deck_name || (deck && deck.name);
+    if (deckName) titleBits.push(deckName);
+    if (report.version !== null && report.version !== undefined) titleBits.push(`v${report.version}`);
+    if (report.commander_key) titleBits.push(report.commander_key);
+    const own = report.commander_key || (deck && deck.commanders) || "";
     return h("section", { class: "card", id: "pulse-report" },
-      h("h2", {}, "Saved-deck report"),
-      h("p", {}, `Nearest variant: ${report.nearest_variant || "n/a"}`),
+      h("h2", {}, titleBits.join(" · ")),
+      h("p", {}, `Nearest variant: ${cleanVariant(report.nearest_variant)}`),
       h("h3", {}, "Standard inclusions missing"),
       h("p", {}, (report.standard_inclusions_missing || report.missing_core || []).join(", ") || "none"),
       h("h3", {}, "Unusual slots"),
       h("p", {}, (report.unusual_slots || report.unusual || []).join(", ") || "none"),
       h("h3", {}, "Package fit"),
-      h("p", {}, report.package_fit === null || report.package_fit === undefined ? "n/a" : String(report.package_fit)),
+      h("p", { id: "pulse-package-fit" }, formatFit(report.package_fit)),
       h("h3", {}, "New threats"),
-      h("p", {}, (report.new_threats || []).map(item => item.card || item.commander || JSON.stringify(item)).join(", ") || "none"),
+      nameList(threatNames(report.new_threats, own)),
       h("h3", {}, "Lines gained / lost"),
       h("p", {}, `gained ${(report.lines_gained || []).join(", ") || "none"}; lost ${(report.lines_lost || []).join(", ") || "none"}`),
       h("h3", {}, "Reversible tests"),
@@ -55,16 +109,29 @@
   }
 
   function timelineView(data, query) {
-    const selected = query.get("commander") || ((data.timelines[0] || {}).watch || {}).commander_key || "";
+    const decks = data.decks || [];
+    const labels = pulseDeckLabels(decks);
+    const selectedDeck = decks.find(item => item.id === query.get("deck")) || null;
+    const deckCommander = commanderForDeck(selectedDeck, data);
+    const selected = deckCommander || query.get("commander") || ((data.timelines[0] || {}).watch || {}).commander_key || "";
     const current = data.timelines.find(item => item.watch.commander_key === selected) || data.timelines[0];
     const commanderSelect = h("select", { id: "pulse-commander", "aria-label": "Watched commander" },
       data.timelines.map(item => h("option", { value: item.watch.commander_key, selected: current && item.watch.commander_key === current.watch.commander_key },
         item.watch.nickname || item.watch.commander_key)));
     const deckSelect = h("select", { id: "pulse-deck", "aria-label": "Optional saved deck" },
       h("option", { value: "" }, "no saved deck"),
-      (data.decks || []).map(deck => h("option", { value: deck.id, selected: query.get("deck") === deck.id }, `${deck.name} (${deck.commanders})`)));
-    commanderSelect.onchange = () => { location.hash = `#/pulse?commander=${encodeURIComponent(commanderSelect.value)}${deckSelect.value ? `&deck=${encodeURIComponent(deckSelect.value)}` : ""}`; };
-    deckSelect.onchange = () => { location.hash = `#/pulse?commander=${encodeURIComponent(commanderSelect.value)}${deckSelect.value ? `&deck=${encodeURIComponent(deckSelect.value)}` : ""}`; };
+      decks.map((deck, index) => h("option", { value: deck.id, selected: query.get("deck") === deck.id }, labels[index])));
+    const go = (commander, deckId) => {
+      const params = new URLSearchParams();
+      if (commander) params.set("commander", commander);
+      if (deckId) params.set("deck", deckId);
+      location.hash = params.toString() ? `#/pulse?${params}` : "#/pulse";
+    };
+    commanderSelect.onchange = () => { go(commanderSelect.value, deckSelect.value); };
+    deckSelect.onchange = () => {
+      const deck = decks.find(item => item.id === deckSelect.value);
+      go(commanderForDeck(deck, data) || commanderSelect.value, deckSelect.value);
+    };
 
     const pause = h("button", { type: "button", id: "pulse-pause" }, data.paused ? "Resume Pulse" : "Pause Pulse");
     pause.onclick = async () => {
@@ -78,16 +145,21 @@
 
     const profile = current ? current.profile : null;
     const movement = profile && profile.movement;
+    const asOf = data.as_of_day || data.as_of_et || "n/a";
+    const nextDue = data.next_due_day || data.next_due_et || "n/a";
+    const status = h("p", { id: "pulse-status", "data-revision": data.revision || "" },
+      `Results ${data.results_status}. Chat ${data.chat}. As of ${asOf}. Next due ${nextDue}.`);
     const body = [
       h("h1", { class: "page-title" }, "Pulse"),
       h("p", { class: "page-sub" }, "Commander timeline. Saved decks are optional. Chat stays off until a cleared corpus is present. Opening this screen does not poll a feed."),
       h("div", { class: "row", id: "pulse-controls" }, commanderSelect, deckSelect, pause, notes),
-      h("p", { id: "pulse-status" }, `Results ${data.results_status}. Chat ${data.chat}. Revision ${data.revision}. Next due ${data.next_due_et || "n/a"}.`),
+      status,
     ];
     if (data.paused) body.push(h("p", { class: "note", id: "pulse-paused" }, "Pulse is paused. Local deck tools stay available."));
     if (!data.timelines.length) {
       body.push(h("p", {}, "No watched commanders yet."));
     } else if (profile) {
+      const facing = threatNames(profile.opponents, profile.commander_key);
       body.push(h("section", { class: "block", id: "pulse-timeline" },
         h("h2", {}, profile.nickname || profile.commander_key),
         h("p", {}, `${profile.named} named registrations, ${profile.complete} complete lists.`),
@@ -95,9 +167,11 @@
         profile.pairs ? h("p", {}, `Pair collapse: ${profile.pairs.list_pair_matches} list-pair matches, ${profile.pairs.distinct_pairs} distinct pair.`) : "",
         h("h3", {}, "Unresolved tests"),
         h("ul", { class: "plain" }, (profile.unresolved || []).map(item => h("li", {}, item))),
-        profile.opponents && profile.opponents.length ? h("div", {}, h("h3", {}, "What you may face"), h("ul", { class: "plain" }, profile.opponents.slice(0, 8).map(item => h("li", {}, item.card || item.commander || item.section || "")))) : ""));
-      const report = (current.reports || [])[0];
-      if (report) body.push(reportView(report));
+        facing.length ? h("div", {}, h("h3", {}, "What you may face"), nameList(facing)) : ""));
+      const report = (current.reports || []).find(item => !selectedDeck || item.deck_id === selectedDeck.id) || (current.reports || [])[0];
+      if (report && (!selectedDeck || report.commander_key === selectedDeck.commanders || report.commander_key === current.watch.commander_key)) {
+        body.push(reportView(report, selectedDeck));
+      }
     }
 
     const question = h("input", { type: "text", id: "pulse-question", "aria-label": "Pulse question", placeholder: "How often did Kinnan run Basalt last month?" });
@@ -137,7 +211,6 @@
 
   App.screens.pulse = async (args, query, stillCurrent) => {
     const params = new URLSearchParams();
-    if (query.get("commander")) params.set("commander", query.get("commander"));
     if (query.get("deck")) params.set("deck", query.get("deck"));
     const path = params.toString() ? `/api/pulse?${params}` : "/api/pulse";
     const data = await get(path);
