@@ -7,10 +7,12 @@ from typing import Any, Mapping, Sequence
 
 import duckdb
 
+from cedh_brain.pulse.clock import format_day
 from cedh_brain.pulse.corpus import Corpus
 from cedh_brain.pulse.discovery import Board, match_board, parse_export
 from cedh_brain.pulse.keys import commander_key
 from cedh_brain.pulse.lists import inclusion, iter_registrations
+from cedh_brain.pulse.present import count_phrase
 from cedh_brain.pulse.profiles import build_profile
 from cedh_brain.pulse.retrieval import Encoder, SearchScope, search
 from cedh_brain.pulse.router import RoutedQuestion, route_question
@@ -40,6 +42,7 @@ class QueryContext:
 
 def answer_question(body: Mapping[str, Any], context: QueryContext) -> dict[str, Any]:
     routed = route_question(body)
+    routed = _with_deck_commander(routed, body, context)
     as_of = _as_of(body, context)
     filters = body.get("filters") if isinstance(body.get("filters"), Mapping) else {}
     limit = body.get("limit", RESULT_LIMIT)
@@ -94,7 +97,12 @@ def personal_report(
     rows = iter_registrations(snapshot, commander_key(entry.name for entry in deck.commanders), complete_only=True)
     report = compare_version(deck, rows, deck_id=deck_id, version=version)
     cards = deck_cards(deck)
-    threats = list((profile.opponents if profile is not None else ())[:8])
+    own = commander_key(entry.name for entry in deck.commanders)
+    threats = [
+        item
+        for item in (profile.opponents if profile is not None else ())
+        if (item.get("commander") or item.get("card")) != own
+    ][:8]
     lines = {"gained": [], "lost": [], "one_away": [], "included": []}
     if spellbook:
         export = parse_export(spellbook)
@@ -151,9 +159,10 @@ def _answer_sql(routed: RoutedQuestion, context: QueryContext, as_of: int, filte
     py_counted, py_den = inclusion(rows, card)
     if (counted, denominator) != (py_counted, py_den):
         counted, denominator = py_counted, py_den
+    ending = format_day(as_of) or str(as_of)
     answer = (
         f"{commander} ran {card} in {counted}/{denominator} complete lists "
-        f"in the {days}-day window ending {as_of}."
+        f"in the {days}-day window ending {ending}."
     )
     citation = {
         "kind": "registration-count",
@@ -259,7 +268,7 @@ def _answer_text(
             "coverage": result.coverage,
             "caveats": [*result.caveats, "missing citations"],
         }
-    answer = f"{len(facts)} cited exchange(s) match this question."
+    answer = f"{count_phrase(len(facts), 'cited exchange')} match this question."
     return {
         "answer": answer,
         "facts": facts,
@@ -289,10 +298,15 @@ def _answer_compare(routed: RoutedQuestion, context: QueryContext, as_of: int, b
             spellbook=context.spellbook,
             profile=profile,
         )
+        try:
+            report["deck_name"] = context.decks.get(str(deck_id)).name
+        except Exception:
+            report["deck_name"] = str(deck_id)
         facts.append(report)
     answer = f"{profile.commander_key}: {profile.named} named registrations, {profile.complete} complete lists."
     if report:
-        answer += f" Saved version is missing {len(report['standard_inclusions_missing'])} core card(s)."
+        missing = len(report["standard_inclusions_missing"])
+        answer += f" Saved version is missing {count_phrase(missing, 'core card')}."
     if not citations:
         citations = [{"kind": "profile", "commander_key": profile.commander_key, "as_of": profile.as_of}]
     return {
@@ -383,6 +397,40 @@ def _answer_multihop(
         "coverage": _coverage(context),
         "caveats": caveats,
     }
+
+
+def _deck_commander(body: Mapping[str, Any], context: QueryContext) -> str | None:
+    filters = body.get("filters") if isinstance(body.get("filters"), Mapping) else {}
+    deck_id = body.get("deck") or filters.get("deck")
+    if not deck_id or context.decks is None:
+        return None
+    try:
+        loaded = context.decks.load(str(deck_id), body.get("version") if isinstance(body.get("version"), int) else None)
+    except Exception:
+        return None
+    if not loaded.deck.commanders:
+        return None
+    return commander_key(entry.name for entry in loaded.deck.commanders)
+
+
+def _with_deck_commander(routed: RoutedQuestion, body: Mapping[str, Any], context: QueryContext) -> RoutedQuestion:
+    watch = body.get("watch")
+    watch_given = isinstance(watch, str) and bool(watch.strip())
+    if routed.route != "compare" and watch_given:
+        return routed
+    deck_commander = _deck_commander(body, context)
+    if not deck_commander:
+        return routed
+    if routed.route == "compare" or not watch_given:
+        return RoutedQuestion(
+            routed.question,
+            routed.route,
+            deck_commander,
+            routed.card,
+            routed.override,
+            routed.caveats,
+        )
+    return routed
 
 
 def _as_of(body: Mapping[str, Any], context: QueryContext) -> int:

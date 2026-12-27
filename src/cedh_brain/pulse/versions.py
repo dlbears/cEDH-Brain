@@ -135,7 +135,7 @@ def closest_neighbours(cards: frozenset[str], rows: list[Registration], *, teste
         seen.add(row.fingerprint)
         chosen.append(
             {
-                "label": f"{row.event_name} ({row.tid})",
+                "label": row.event_name or row.tid,
                 "tid": row.tid,
                 "overlap": jaccard(cards, row.cards, ignore=tested),
                 "cards": sorted(row.cards),
